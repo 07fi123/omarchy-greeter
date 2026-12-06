@@ -18,7 +18,7 @@ A multi-user login screen and lock screen for [Omarchy](https://omarchy.org). Fo
 |---|---|
 | ![Login screen for an account with the Tokyo Night theme](docs/screenshots/login-alex.jpg) | ![Login screen for an account with the Gruvbox theme](docs/screenshots/login-jordan.jpg) |
 
-The pictures use demo accounts and Omarchy's stock themes. (They are from 1.x, on SDDM; the screen is the same on greetd.)
+The pictures use demo accounts and Omarchy's stock themes (`scripts/screenshots` makes them, headless, without touching the desktop).
 
 <img src="docs/screenshots/menu.png" alt="Setup > Login & Lock in the Omarchy menu" width="276" align="right">
 
@@ -141,6 +141,8 @@ OMARCHY_GREETER_DEMO="alex:Alex Rivera,sam:Sam Chen" OMARCHY_GREETER_VIEW=/path/
 ```
 
 Copy `theme/*.qml` next to `greeter/*.qml` first (the package installs them together). Sample looks are a folder per account with `background.jpg`, `colors.toml`, `display.json`.
+
+`scripts/screenshots` remakes the README pictures that way from demo accounts (Omarchy's stock themes, never a real account): the login screens in a headless sway, the lock screen off-screen.
 
 `make check` runs the static checks (bash syntax, shellcheck, QML and Lua syntax) and `make test` the tests, which run in temporary folders with stand-ins for root and Omarchy, so they never touch the real system (`tests/safe-env` points every command with real effects at a refusing stand-in). Both run on every push, and weekly against Omarchy's latest lock screen, so an Omarchy change that breaks the patch shows up before users hit it. Set `OMARCHY_LOCK_SOURCES=/path/to/omarchy/shell/plugins/lock` to also test the patch against another copy of the lock.
 

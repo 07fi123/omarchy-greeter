@@ -40,7 +40,7 @@ install:
 	install -Dm644 keys/allowed_signers "$(DESTDIR)/usr/share/omarchy-greeter/allowed_signers"
 	install -Dm644 LICENSE "$(DESTDIR)/usr/share/licenses/omarchy-greeter/LICENSE"
 
-SHELL_SCRIPTS = bin/* lib/boot-pass-check lib/prepare-dirs lib/greetd-start lib/greeter lib/login-session hooks/post-update omarchy-greeter.install scripts/release scripts/install.sh tests/run tests/refuse tests/safe-env tests/*.sh
+SHELL_SCRIPTS = bin/* lib/boot-pass-check lib/prepare-dirs lib/greetd-start lib/greeter lib/login-session hooks/post-update omarchy-greeter.install scripts/release scripts/install.sh scripts/screenshots tests/run tests/refuse tests/safe-env tests/*.sh
 
 # Static checks: syntax, shellcheck, QML.
 check:
