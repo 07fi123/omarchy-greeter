@@ -62,6 +62,14 @@ out=$run/greetd.toml
 
 stock; : > "$TMP/conf"
 equal "starts greetd with our copy" "greetd --config $out" "$(start)"
+equal "first selection: Omarchy's own account" "$me" "$(cat "$TMP/state/last-user")"
+echo someone-else > "$TMP/state/last-user"
+start >/dev/null
+equal "after that, whoever signed in last" "someone-else" "$(cat "$TMP/state/last-user")"
+rm -f "$TMP/state/last-user"
+stock "/usr/share/omarchy/default/splash/greeter no-such-account-xyz"; start >/dev/null
+check_not "an account that does not exist is not remembered" test -e "$TMP/state/last-user"
+stock; start >/dev/null
 check "our login screen, handed Omarchy's" grep -qx "command = \"$lib/greeter /usr/share/omarchy/default/splash/greeter $me\"" "$out"
 check "Omarchy's PAM service kept" grep -qx 'service = "omarchy-login"' "$out"
 check "Omarchy's VT kept" grep -qx 'vt = 1' "$out"

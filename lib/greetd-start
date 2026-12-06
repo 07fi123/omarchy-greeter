@@ -110,6 +110,18 @@ fi
 (( recent >= 3 )) && stock "greetd started $recent times in the last minute"
 install -d -m 700 -o "$greeter_user" -g "$greeter_user" "$STATE" || stock "cannot create $STATE"
 
+# The account selected first is the last one to sign in here. Before anyone
+# has, it is the account Omarchy's own login screen is for (the last word of
+# its command, as omarchy system login writes it).
+if [[ ! -e $STATE/last-user ]]; then
+  omarchy_user=${stock_command##* }
+  if [[ $omarchy_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id "$omarchy_user" >/dev/null 2>&1 &&
+    printf '%s\n' "$omarchy_user" > "$STATE/last-user.tmp" 2>/dev/null; then
+    chown "$greeter_user:" "$STATE/last-user.tmp" 2>/dev/null
+    mv -f "$STATE/last-user.tmp" "$STATE/last-user"
+  fi
+fi
+
 # The boot pass: tried once per boot, and never on top of Omarchy's own
 # autologin. Our own mark, not only greetd's runfile: greetd writes that only
 # once the session started, so a sign-in that fails (an expired account, say)
