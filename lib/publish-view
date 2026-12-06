@@ -2,7 +2,6 @@
 """Copy one account's published look into what the login screen reads.
 
     publish-view <account>     (as root; from omarchy-greeter-view@.service)
-    publish-view --sessions    (as root; who is signed in, for every account)
 
 Each account writes its look into /var/lib/omarchy-greeter/<account>/, a
 folder it owns. The login screen runs as greetd's `greeter` user and
@@ -42,7 +41,6 @@ VIEW = os.path.join(ROOT, ".view")
 CONF = "/etc/omarchy-greeter.conf"
 NAME_RE = re.compile(r"[a-z_][a-z0-9_-]{0,31}", re.ASCII)
 MONITOR_RE = re.compile(r"[A-Za-z0-9._-]{1,32}", re.ASCII)
-LOGINCTL = "loginctl"
 
 
 def matches(pattern, value):
@@ -54,7 +52,6 @@ TEXT_LIMITS = {
     "colors.toml": 64 * KIB,
     "theme.name": 256,
     "display.json": 64 * KIB,
-    "session": 64,
     "switch-to": 64,
     "updated": 32,
     "video": 64,
@@ -275,6 +272,7 @@ class View:
             data = data.encode()
         self.written.add(name)
         if self.current(name) == data:
+            self.own(name)
             return
         fd, tmp = tempfile.mkstemp(dir=self.dir, prefix=".tmp.")
         with os.fdopen(fd, "wb") as f:
@@ -285,6 +283,22 @@ class View:
 
     def keep(self, name):
         self.written.add(name)
+        self.own(name)
+
+    def own(self, name):
+        """An unchanged file keeps its content but takes the current group:
+        the login screen's user changed with greetd (sddm before 2.0)."""
+        path = self.path(name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            return
+        if not stat.S_ISREG(st.st_mode):
+            return
+        if st.st_uid != 0 or st.st_gid != self.gid:
+            os.chown(path, 0, self.gid, follow_symlinks=False)
+        if stat.S_IMODE(st.st_mode) != 0o640:
+            os.chmod(path, 0o640)
 
     def prune(self):
         for entry in os.listdir(self.dir):
@@ -315,40 +329,6 @@ def media(view, src, name, limit, convert, out_name=None):
     return True
 
 
-def signed_in():
-    """Accounts with a desktop session running, from logind: {name: session id}.
-
-    Asked of logind itself (not a marker the account writes), so it is right
-    after a crash, a reinstall or anything else, and no account can fake it.
-    A session counts if it is graphical (wayland/x11), a user session, and
-    not on its way out.
-    """
-    try:
-        listed = json.loads(subprocess.run([LOGINCTL, "list-sessions", "--json=short"], capture_output=True,
-                                           text=True, timeout=10, check=True).stdout or "[]")
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return {}
-    found = {}
-    for entry in listed:
-        sid, user = str(entry.get("session", "")), str(entry.get("user", ""))
-        if entry.get("class") != "user" or not matches(r"[0-9a-zA-Z]{1,32}", sid) or not NAME_RE.fullmatch(user):
-            continue
-        try:
-            props = subprocess.run([LOGINCTL, "show-session", sid, "-p", "Type", "-p", "State", "-p", "Class"],
-                                   capture_output=True, text=True, timeout=10, check=True).stdout
-        except (OSError, subprocess.SubprocessError):
-            continue
-        values = dict(line.split("=", 1) for line in props.splitlines() if "=" in line)
-        if values.get("Class") == "user" and values.get("Type") in ("wayland", "x11") and values.get("State") != "closing":
-            found.setdefault(user, sid)
-    return found
-
-
-def write_session(view, name, sessions):
-    if name in sessions:
-        view.write("session", sessions[name] + "\n")
-
-
 def viewer_gid():
     """The group the login screen runs in: greetd's greeter (an older
     install's sddm until greetd's user exists)."""
@@ -360,40 +340,12 @@ def viewer_gid():
     raise KeyError("no greeter or sddm group")
 
 
-def update_sessions():
-    """Refresh only the signed-in state of every account's view."""
-    sessions = signed_in()
-    if not os.path.isdir(VIEW) or os.path.islink(VIEW):
-        return 0
-    try:
-        viewer = viewer_gid()
-    except KeyError:
-        return 1
-    for name in sorted(os.listdir(VIEW)):
-        if not NAME_RE.fullmatch(name):
-            continue
-        try:
-            pwd.getpwnam(name)
-        except KeyError:
-            continue
-        view = View(name, viewer)
-        if name in sessions:
-            view.write("session", sessions[name] + "\n")
-        else:
-            try:
-                os.unlink(view.path("session"))
-            except FileNotFoundError:
-                pass
-    return 0
-
-
 def publish(name, src, view):
-    # Small files first: the switch-to request and session marker matter
-    # the moment a login screen opens.
+    # Small files first: the switch-to request matters the moment a login
+    # screen opens.
     value = text(src.read("switch-to", TEXT_LIMITS["switch-to"]))
     if matches(r"[0-9]{1,12} [a-z_][a-z0-9_-]{0,31}\n?", value):
         view.write("switch-to", value)
-    write_session(view, name, signed_in())
     value = text(src.read("updated", TEXT_LIMITS["updated"]))
     if matches(r"[0-9]{1,12}\n?", value):
         view.write("updated", value)
@@ -423,10 +375,8 @@ def publish(name, src, view):
 
 def main():
     if os.geteuid() != 0 or len(sys.argv) != 2:
-        print("usage: publish-view <account> | --sessions  (as root)", file=sys.stderr)
+        print("usage: publish-view <account>  (as root)", file=sys.stderr)
         return 2
-    if sys.argv[1] == "--sessions":
-        return update_sessions()
     name = sys.argv[1]
     if not NAME_RE.fullmatch(name):
         log(f"not an account name: {name!r}")

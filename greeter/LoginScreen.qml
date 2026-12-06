@@ -337,10 +337,10 @@ Item {
       if (event.key === Qt.Key_CapsLock) root.capsGuess = !root.capsGuess
       // Up/Down step through the accounts without leaving the field.
       if (event.key === Qt.Key_Down) {
-        root.shell.step(1)
+        root.shell.picked = true; root.shell.step(1)
         event.accepted = true
       } else if (event.key === Qt.Key_Up) {
-        root.shell.step(-1)
+        root.shell.picked = true; root.shell.step(-1)
         event.accepted = true
       }
     }
@@ -363,6 +363,7 @@ Item {
     accounts: root.accountRows
     selected: root.userName
     onChosen: (name) => {
+      root.shell.picked = true
       root.shell.select(name)
       root.pw.focusInput()
     }

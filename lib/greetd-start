@@ -25,12 +25,26 @@ CONF=${OMARCHY_GREETER_CONF_FILE:-/etc/omarchy-greeter.conf}
 STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
 RUNFILE=${OMARCHY_GREETER_GREETD_RUNFILE:-/run/greetd.run}
 GREETD=${OMARCHY_GREETER_GREETD:-greetd}
+SYSTEMCTL=${OMARCHY_GREETER_SYSTEMCTL:-systemctl}
 args=("$@")
+
+# How greetd.service would start without our drop-in: the last ExecStart
+# from any other part of the unit (Omarchy could add a wrapper of its own).
+# Plain greetd unless something else sets one.
+stock_exec=$("$SYSTEMCTL" cat greetd.service 2>/dev/null | awk '
+  /^# \// { file = $2 }
+  /^[[:space:]]*ExecStart=/ && file !~ /50-omarchy-greeter\.conf$/ { v = $0; sub(/^[[:space:]]*ExecStart=/, "", v); last = v }
+  END { print last }')
+[[ $stock_exec =~ ^(/usr/bin/)?greetd$ ]] && stock_exec=""
 
 stock() {
   echo "greetd-start: $1; starting Omarchy's own login screen" >&2
   # No copy left behind to say ours is running (omarchy-greeter status).
   rm -f "$OUT"
+  if [[ -n $stock_exec ]]; then
+    # shellcheck disable=SC2086  # a unit's command line, split as systemd would for a simple one
+    exec $stock_exec "${args[@]}"
+  fi
   exec "$GREETD" "${args[@]}"
 }
 
@@ -50,6 +64,7 @@ toml_value() {  # toml_value <section> <key>
 }
 
 [[ $(conf_value login_screen) == no ]] && stock "turned off (login_screen=no)"
+[[ -n $stock_exec ]] && stock "greetd.service starts with its own command ($stock_exec)"
 [[ -r $STOCK ]] || stock "no $STOCK"
 [[ -x $LIB/greeter ]] || stock "no $LIB/greeter"
 
@@ -64,13 +79,33 @@ greeter_user=$(toml_value default_session user)
 greeter_user=${greeter_user:-greeter}
 if [[ ! $greeter_user =~ ^[a-z_][a-z0-9_-]*$ ]] || ! id "$greeter_user" >/dev/null 2>&1; then stock "no user $greeter_user"; fi
 install -d -m 755 "$OUT_DIR" || stock "cannot create $OUT_DIR"
+
+# greetd ends whenever its login screen does without starting a session, and
+# systemd restarts it (at most 5 times in 30s, then gives up for the boot).
+# Three starts within a minute mean ours is not working, whatever the reason
+# (greetd refusing our copy, the login screen dying before it can count):
+# Omarchy's own, until a minute has passed.
+STARTS=$OUT_DIR/starts
+now=$(date +%s)
+recent=0
+if [[ -r $STARTS ]]; then
+  while read -r t; do
+    [[ $t =~ ^[0-9]+$ ]] && (( now - t < 60 )) && recent=$((recent + 1))
+  done < "$STARTS"
+fi
+{ [[ -r $STARTS ]] && tail -n 5 "$STARTS"; echo "$now"; } > "$STARTS.tmp" 2>/dev/null && mv -f "$STARTS.tmp" "$STARTS"
+(( recent >= 3 )) && stock "greetd started $recent times in the last minute"
 install -d -m 700 -o "$greeter_user" -g "$greeter_user" "$STATE" || stock "cannot create $STATE"
 
-# The boot pass: once per boot (greetd keeps its runfile while the machine is
-# up), and never on top of Omarchy's own autologin. Its reasons go to the
-# journal with greetd's own output.
+# The boot pass: tried once per boot, and never on top of Omarchy's own
+# autologin. Our own mark, not only greetd's runfile: greetd writes that only
+# once the session started, so a sign-in that fails (an expired account, say)
+# would otherwise be offered again on every restart, and greetd would give up.
+# Its reasons go to the journal with greetd's own output.
+TRIED=$OUT_DIR/boot-pass-tried
 boot_user=""
-if [[ -z $(toml_value initial_session command) && ! -e $RUNFILE ]]; then
+if [[ -z $(toml_value initial_session command) && ! -e $RUNFILE && ! -e $TRIED ]]; then
+  : > "$TRIED" || stock "cannot write $TRIED"
   boot_user=$("$LIB/boot-pass-check") || boot_user=""
   [[ $boot_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || boot_user=""
 fi

@@ -11,7 +11,7 @@ import Quickshell.Services.Greetd
 // session (lib/login-session).
 //
 // Demo mode, for screenshots and trying it out without greetd:
-//   OMARCHY_GREETER_DEMO="alice:Alice Doe,bob" quickshell --path greeter/greeter.qml
+//   OMARCHY_GREETER_DEMO="alice:Alice Doe,bob" quickshell --path greeter/shell.qml
 ShellRoot {
   id: greeter
 
@@ -149,7 +149,19 @@ ShellRoot {
     }
   }
 
+  // Set once someone picks an account here; a late switch request then
+  // leaves their choice alone.
+  property bool picked: false
+
   Component.onCompleted: {
+    // No account to offer (all of them outside login.defs' range, say):
+    // exit, so lib/greeter counts a failure and Omarchy's own login screen
+    // comes up instead of an empty form.
+    if (users.length === 0 && !demo) {
+      console.warn("omarchy-greeter: no accounts to show")
+      Qt.quit()
+      return
+    }
     if (!select(requestedUser()) && !select(String(lastUserFile.text() || "").trim()) && users.length > 0)
       selected = users[0].name
   }
@@ -157,7 +169,18 @@ ShellRoot {
   Timer {
     interval: 1500
     running: true
-    onTriggered: { var name = greeter.requestedUser(); if (name) greeter.select(name) }
+    onTriggered: { var name = greeter.requestedUser(); if (name && !greeter.picked) greeter.select(name) }
+  }
+
+  // Up: lib/greeter's watchdog ends a run whose login screen never appears.
+  Timer {
+    interval: 300
+    running: !greeter.demo
+    onTriggered: markUp.running = true
+  }
+  Process {
+    id: markUp
+    command: ["sh", "-c", ': > "$1/up"', "sh", greeter.stateDir]
   }
 
   // ---- signing in ------------------------------------------------------------
@@ -173,13 +196,27 @@ ShellRoot {
     authenticating = true
     pending = password
     pendingUser = name
+    authTimeout.restart()
     Greetd.createSession(name)
   }
 
   function refuse() {
     pending = ""
     authenticating = false
+    authTimeout.stop()
     loginFailed()
+  }
+
+  // Never stuck on "checking": greetd or PAM that stop answering free the
+  // form again after half a minute.
+  Timer {
+    id: authTimeout
+    interval: 30000
+    onTriggered: {
+      console.warn("omarchy-greeter: no answer from greetd; trying again is possible")
+      Greetd.cancelSession()
+      greeter.refuse()
+    }
   }
 
   Connections {
@@ -210,13 +247,29 @@ ShellRoot {
 
     function onError(error) {
       console.warn("greetd:", error)
+      Greetd.cancelSession()
       greeter.refuse()
     }
   }
 
+  // Launch once the state is written, or after a moment regardless: a slow
+  // or failed write must never keep anyone from their desktop.
+  property bool launching: false
+  function launch() {
+    if (launching) return
+    launching = true
+    authTimeout.stop()
+    Greetd.launch([greeter.sessionCommand], [], true)
+  }
   Process {
     id: rememberUser
-    onExited: Greetd.launch([greeter.sessionCommand], [], true)
+    onRunningChanged: if (running) launchAnyway.restart()
+    onExited: greeter.launch()
+  }
+  Timer {
+    id: launchAnyway
+    interval: 2000
+    onTriggered: greeter.launch()
   }
 
   // ---- power -----------------------------------------------------------------

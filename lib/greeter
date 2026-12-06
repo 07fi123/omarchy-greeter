@@ -5,17 +5,25 @@
 #   greeter <Omarchy's own login screen command...>
 #
 # Hyprland (greeter.lua) running our Quickshell login screen (greeter/), which
-# hands greetd the session to start and exits. When ours fails to start a
-# session three times within two minutes (it crashed, or would not load after
-# an update), Omarchy's own login screen runs instead, so nobody is ever left
-# without a way to sign in.
-set -uo pipefail
+# hands greetd the session to start and exits. Omarchy's own login screen runs
+# instead whenever ours cannot be trusted to work, so nobody is ever left
+# without a way to sign in:
+#  - it failed to start a session three times within two minutes (each run
+#    counts as failed until the login screen says a session was launched);
+#  - it did not show up within 25 seconds (Hyprland up but no login screen,
+#    as after a Hyprland update that changes the config API): that run is
+#    ended and counts as three;
+#  - its state folder cannot be written, so failures could not be counted.
+# Not `set -u`: a missing variable must never stop the fallback.
+set -o pipefail
 
 SHARE=${OMARCHY_GREETER_SHARE:-/usr/share/omarchy-greeter}
 # Kept across greeter runs (greetd-start makes it, owned by the greeter user).
 STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
 FAILS=$STATE/failures
-SPLASH=/usr/share/omarchy/default/splash
+UP_WAIT=${OMARCHY_GREETER_UP_WAIT:-25}
+SPLASH=${OMARCHY_GREETER_SPLASH:-/usr/share/omarchy/default/splash}
+HYPRLAND=${OMARCHY_GREETER_HYPRLAND:-Hyprland}
 
 own() {
   echo "omarchy-greeter: $1; using Omarchy's own login screen" >&2
@@ -24,7 +32,13 @@ own() {
   exec "$@"
 }
 
-# Failures within the last two minutes.
+# A failure stamp per run, written before the run and cleared by a launch.
+stamp() {  # stamp [count]
+  local i
+  { [[ -r $FAILS ]] && tail -n 5 "$FAILS"; for (( i = 0; i < ${1:-1}; i++ )); do echo "$now"; done; } > "$FAILS.tmp" &&
+    mv -f "$FAILS.tmp" "$FAILS"
+}
+
 now=$(date +%s)
 recent=0
 if [[ -r $FAILS ]]; then
@@ -33,8 +47,11 @@ if [[ -r $FAILS ]]; then
   done < "$FAILS"
 fi
 (( recent >= 3 )) && own "it failed $recent times in two minutes" "$@"
+[[ -d $STATE && -w $STATE ]] || own "its state folder $STATE cannot be written" "$@"
 [[ -r $SHARE/greeter/shell.qml && -r $SHARE/greeter.lua ]] || own "it is not installed" "$@"
-if ! command -v quickshell >/dev/null || ! command -v Hyprland >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
+if ! command -v quickshell >/dev/null || ! command -v "$HYPRLAND" >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
+rm -f "$STATE/launched" "$STATE/up"
+stamp 1 || own "it cannot count its failures" "$@"
 
 # The keyboard the password is typed with: Omarchy's helper, as its own login
 # screen uses it.
@@ -47,7 +64,9 @@ if [[ -x $SPLASH/layouts ]]; then
 fi
 
 # The greeter user has no home of its own to keep caches and state in.
-export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
+runtime=${XDG_RUNTIME_DIR:-/tmp/omarchy-greeter-$(id -u)}
+install -d -m 700 "$runtime" 2>/dev/null
+export XDG_CACHE_HOME=$runtime/cache XDG_STATE_HOME=$runtime/state XDG_DATA_HOME=$runtime/data
 export OMARCHY_GREETER_SHARE=$SHARE OMARCHY_GREETER_STATE=$STATE
 # The login screen reads the published looks with XMLHttpRequest.
 export QML_XHR_ALLOW_FILE_READ=1
@@ -56,14 +75,26 @@ export QML_XHR_ALLOW_FILE_READ=1
 # Omarchy's login screen does (default/splash/greeter).
 [[ -e /run/omarchy-splash-hold/adopt ]] && export AQ_SPLASH_ADOPT=1
 
-rm -f "$STATE/launched"
 # A core size of exactly 1 byte: Hyprland can crash on exit with several
 # monitors (aquamarine), and writing that dump only slows the handoff.
-prlimit --core=1 systemd-cat --identifier=omarchy-greeter Hyprland --config "$SHARE/greeter.lua"
+systemd-cat --identifier=omarchy-greeter prlimit --core=1 "$HYPRLAND" --config "$SHARE/greeter.lua" &
+pid=$!
+
+# The login screen writes up once its windows are there.
+for (( waited = 0; waited < UP_WAIT * 4; waited++ )); do
+  [[ -e $STATE/up ]] && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 0.25
+done
+if [[ ! -e $STATE/up ]] && kill -0 "$pid" 2>/dev/null; then
+  echo "omarchy-greeter: the login screen did not show up in ${UP_WAIT}s; ending this run" >&2
+  stamp 2
+  kill "$pid" 2>/dev/null
+  sleep 2
+  kill -9 "$pid" 2>/dev/null
+fi
+wait "$pid"
 
 # The login screen writes launched once greetd has the session to start.
-if [[ -e $STATE/launched ]]; then
-  rm -f "$FAILS"
-else
-  { [[ -r $FAILS ]] && tail -n 5 "$FAILS"; echo "$now"; } > "$FAILS.tmp" 2>/dev/null && mv -f "$FAILS.tmp" "$FAILS"
-fi
+[[ -e $STATE/launched ]] && rm -f "$FAILS"
+exit 0

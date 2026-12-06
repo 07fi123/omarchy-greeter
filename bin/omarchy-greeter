@@ -37,7 +37,7 @@ set -euo pipefail
 CONF=/etc/omarchy-greeter.conf
 # Tests read a sample config; never as root (root steps always use /etc).
 if (( EUID != 0 )) && [[ -n ${OMARCHY_GREETER_CONF:-} ]]; then CONF=$OMARCHY_GREETER_CONF; fi
-# This boot's boot-unlock outcome (lib/boot-unlock-mark); tests point it elsewhere.
+# This boot's boot-unlock outcome (lib/boot-pass-check); tests point it elsewhere.
 BOOT_STATUS=/run/omarchy-greeter/boot-unlock-status
 if (( EUID != 0 )) && [[ -n ${OMARCHY_GREETER_BOOT_STATUS:-} ]]; then BOOT_STATUS=$OMARCHY_GREETER_BOOT_STATUS; fi
 DATA=/var/lib/omarchy-greeter
@@ -216,8 +216,8 @@ cmd_publish() {
       ;;
     off)
       mkdir -p "$USER_CONF" && touch "$NO_PUBLISH"
-      # Leave only what the login screen needs to know a session is running.
-      find "$DATA/$(id -un)" -mindepth 1 -maxdepth 1 ! -name session -exec rm -f {} + 2>/dev/null || true
+      # Take every published file away.
+      find "$DATA/$(id -un)" -mindepth 1 -maxdepth 1 -exec rm -f {} + 2>/dev/null || true
       notify "Login screen" "Shows the default look for your account."
       ;;
     toggle) if [[ $(cmd_publish) == "on" ]]; then cmd_publish off; else cmd_publish on; fi ;;

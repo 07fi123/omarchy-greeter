@@ -50,8 +50,9 @@ post_upgrade() {
   fi
   local accounts
   accounts=$(sed -nE 's/^[[:space:]]*boot_unlock[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p' /etc/omarchy-greeter.conf 2>/dev/null | tail -n1)
-  if [[ $accounts == *,* ]]; then
-    echo ">> One password at boot signs in one account now; pick yours with: omarchy-greeter boot-pass on"
+  if (( $(vercmp "$2" 2.0.0) < 0 )) && [[ -n $accounts && $accounts != no && $accounts != yes ]]; then
+    echo ">> One password at boot (${accounts%%,*}) now signs that account straight in to its desktop after the"
+    echo ">> disk password, without the login screen. Turn it off with: omarchy-greeter boot-pass off ${accounts%%,*}"
   fi
 }
 

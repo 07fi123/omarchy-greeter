@@ -2,6 +2,30 @@
 
 What changed in each release, for the people using it. Newest first.
 
+## Unreleased
+
+Omarchy 4.6 replaced SDDM with greetd and its own login screen for one
+account. This version moves to greetd, so it needs Omarchy 4.6 (for Omarchy
+4.5, stay on 1.1.2).
+
+- **The multi-user login screen is back**, running in greetd the way
+  Omarchy's own does, with every account, each in its own look. It keeps the
+  boot splash's last picture up until it is ready, as Omarchy's does.
+- **One account is signed in at a time.** Switching user on the lock screen
+  now asks for your own password, signs you out (closing your apps), and
+  opens the login screen with the other account selected. Nobody else at
+  your locked screen can sign you out.
+- **Never locked out.** If this login screen fails three times, does not
+  show up within 25 seconds, or greetd keeps restarting, Omarchy's own login
+  screen comes up instead. `omarchy-greeter login-screen off` switches to
+  Omarchy's for good; Omarchy's `/etc/greetd/config.toml` is never edited.
+- **One password at boot now signs you straight in.** After the disk
+  password, the one account it is on for goes straight to its desktop
+  (greetd's automatic sign-in), once per boot, with the same checks that the
+  disk password was really typed. It now names one account.
+- Gone with SDDM: the "Signed in" marks, switching straight between running
+  sessions, and the extra lines in SDDM's PAM file (removed on upgrade).
+
 ## 1.1.2 (2026-12-06)
 
 - **Fixed: the multi-user lock screen stopped loading on Omarchy 4.6.**

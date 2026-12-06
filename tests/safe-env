@@ -1,0 +1,24 @@
+# Sourced by tests/run and tests/lib.sh: nothing a test runs may act on this
+# machine. Commands with real effects that the scripts take from the
+# environment default to tests/refuse (a test that means to check one points
+# it at its own stand-in), and the system folders they write into point into
+# a temporary folder. A test of a script that reaches something new must add
+# it here first.
+# shellcheck shell=bash
+_repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+_refuse=$_repo/tests/refuse
+_scratch=${OMARCHY_GREETER_TEST_TMP:-$(mktemp -d)}
+export OMARCHY_GREETER_TEST_TMP=$_scratch
+export OMARCHY_GREETER_LOGOUT="$_refuse logout"
+export OMARCHY_GREETER_GREETD="$_refuse greetd"
+export OMARCHY_GREETER_HYPRLAND="$_refuse"
+export OMARCHY_GREETER_SYSTEMCTL="$_refuse systemctl"
+export OMARCHY_GREETER_DATA=$_scratch/data
+export OMARCHY_GREETER_STATE=$_scratch/state
+export OMARCHY_GREETER_RUN=$_scratch/run
+export OMARCHY_GREETER_SHARE=$_scratch/share
+export OMARCHY_GREETER_LIB=$_scratch/lib
+export OMARCHY_GREETER_GREETD_STOCK=$_scratch/greetd-config.toml
+export OMARCHY_GREETER_GREETD_RUNFILE=$_scratch/greetd.run
+export OMARCHY_GREETER_CONF_FILE=$_scratch/omarchy-greeter.conf
+unset _repo _refuse _scratch

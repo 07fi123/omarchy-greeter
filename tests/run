@@ -3,6 +3,10 @@
 # Everything runs in temporary folders; nothing touches the real system.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# Every real effect refused, for the Python tests as well (tests/safe-env).
+# shellcheck source=tests/safe-env
+source tests/safe-env
+trap 'rm -rf "$OMARCHY_GREETER_TEST_TMP"' EXIT
 failed=0
 for t in tests/test_*.py; do
   echo "== $t"
