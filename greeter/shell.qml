@@ -240,6 +240,8 @@ ShellRoot {
     interval: 90000
     onTriggered: {
       console.warn("omarchy-greeter: no answer from greetd; trying again is possible")
+      // A prompt that went unanswered ("Place your finger...") is over.
+      greeter.authNote = ""
       Greetd.cancelSession()
       greeter.refuse()
     }
