@@ -4,6 +4,10 @@ What changed in each release, for the people using it. Newest first.
 
 ## Unreleased
 
+- **Fixed: the multi-user lock screen stopped loading on Omarchy 4.6.**
+  Omarchy's lock gained a handler that ours repeated, so the shell refused
+  the improved lock and the safety check put Omarchy's own lock back (form
+  on every monitor, no switching user). Sessions stayed locked throughout.
 - **Fixed: one password at boot stopped working** after an Omarchy update
   started including the keyboard layout file at startup. That file holds no
   key, so it no longer turns the feature off.

@@ -53,7 +53,9 @@ class PatchLock(unittest.TestCase):
                                "accounts: root.accounts"):
                     self.assertIn(needed, service)
                 # Handlers qmllint does not flag but QML refuses: one of each per object.
-                self.assertEqual(service.count("onLockRequestedChanged"), 1)
+                # (Omarchy 4.6 added its own onLockRequestedChanged, which ours then repeated.)
+                handlers = re.findall(r"(?m)^  (on\w+)\s*:", service)
+                self.assertEqual(sorted(h for h in set(handlers) if handlers.count(h) > 1), [])
                 # Omarchy's layout is kept as it is, as the fallback.
                 self.assertEqual((work / "StockLockView.qml").read_text(), (source / "LockView.qml").read_text())
                 # The wrapper loads ours, falls back to Omarchy's, and takes

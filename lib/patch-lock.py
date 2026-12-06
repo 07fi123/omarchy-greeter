@@ -282,9 +282,13 @@ rep("Service.qml", '''  property string pendingPassword: ""
     "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetLockedHint", "b", root.lockedForHint ? "true" : "false"])
   // A password unlock clears any logind unlock still waiting, and so does a
   // new lock (except the lock coming back after a shell restart, which the
-  // replayed unlock is for).
-  onLockRequestedChanged: {
-    if (!root.lockRequested || !root.justStarted()) root.forgetLogindUnlock()
+  // replayed unlock is for). A Connections, not an onLockRequestedChanged
+  // handler: Omarchy's lock has its own, and one object may only have one.
+  Connections {
+    target: root
+    function onLockRequestedChanged() {
+      if (!root.lockRequested || !root.justStarted()) root.forgetLogindUnlock()
+    }
   }
 
   Process {
