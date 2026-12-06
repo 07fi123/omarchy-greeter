@@ -366,7 +366,7 @@ Item {
   // out, closing its apps. Only this account's owner may do that: picking
   // another account asks for this account's password (Omarchy's own lock PAM
   // service, so failed tries count toward the same lockout), then the screen
-  // fades out and omarchy-greeter-switch signs out to the login screen with
+  // fades out and omarchy-greeter-sign-out signs out to the login screen with
   // that account selected. The lock itself is never unlocked on the way.
   property string switchTo: ""
   property bool switchFailed: false

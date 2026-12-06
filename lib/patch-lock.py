@@ -156,10 +156,11 @@ rep("Service.qml", '''  property string pendingPassword: ""
     onTriggered: if (!sessionsProc.running) sessionsProc.running = true
   }
 
-  // The login screen opens on its own console; this session stays locked.
+  // Signs this session out (closing its apps) for the login screen, with the
+  // account to select; GreeterLockView asks for the password first.
   function switchUser(name) {
     root.logEvent("switch-user " + (name || "(choose)"))
-    Quickshell.execDetached(["omarchy-greeter-switch"].concat(name ? [name] : []))
+    Quickshell.execDetached(["omarchy-greeter-sign-out"].concat(name ? [name] : []))
   }
 
   // Sleep, Restart and Shut down from the lock screen, as on the login

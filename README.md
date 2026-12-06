@@ -57,7 +57,7 @@ omarchy-greeter update             # install it now
 omarchy-greeter auto-update off    # leave updates to you
 ```
 
-An update takes effect at your next login. The one exception is when Omarchy itself changed its lock screen in the same update: then the multi-user lock is rebuilt right away, while `omarchy update` is restarting the desktop anyway.
+An update takes effect at your next login (a change to how greetd starts the login screen, at the next reboot). The one exception is when Omarchy itself changed its lock screen in the same update: then the multi-user lock is rebuilt right away, while `omarchy update` is restarting the desktop anyway.
 
 ## Adding another person
 
@@ -128,7 +128,7 @@ The outcome is logged with greetd's (`journalctl -u greetd`), and `omarchy-greet
 - **The login screen's compositor** uses the same monitor modes as the last account's desktop and stays in SDR, so moving between them needs no mode change.
 - **The lock screen** is Omarchy's own lock plugin, cloned into `~/.config/omarchy/plugins/<account>.lock` and patched (`lib/patch-lock.py`): Omarchy's lock logic (password checks, fingerprint, idle blanking) stays as it is, and only the layout is ours (`lock/GreeterLockView.qml`, sharing the login screen's form in `theme/`). The clone is rebuilt from Omarchy's current lock before the desktop starts whenever Omarchy's lock or the patch changes, so Omarchy's lock fixes keep arriving. If our layout fails to load, Omarchy's own layout shows instead; if an Omarchy update ever changes the lock so much that the patch no longer fits, or the patched lock does not start, you get Omarchy's own lock and a notification. You are never left unlocked.
 - **Backgrounds are blurred once**, when an account publishes a new one, not on every frame; that keeps the screens free of banding and seams.
-- **Switching user signs out.** Picking another account on the lock screen asks for the locked account's own password (Omarchy's lock PAM service, so failed tries count toward the same lockout), then signs out the way Omarchy's menu does (`omarchy-greeter-switch`), leaving the chosen account for the login screen to select. Nobody else at your locked screen can sign you out.
+- **Switching user signs out.** Picking another account on the lock screen asks for the locked account's own password (Omarchy's lock PAM service, so failed tries count toward the same lockout), then signs out the way Omarchy's menu does (`omarchy-greeter-sign-out`), leaving the chosen account for the login screen to select. Nobody else at your locked screen can sign you out.
 
 ## Development
 

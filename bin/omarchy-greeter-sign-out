@@ -1,0 +1,29 @@
+#!/bin/bash
+# Sign out to switch user (one account is signed in at a time, with greetd):
+# the lock screen runs this once this account's password confirmed it.
+#
+#   omarchy-greeter-sign-out [account]
+#
+# Leaves the account to preselect for the login screen (switch-to, which
+# publish-view copies into the login screen's view within moments), then
+# signs out the way Omarchy's menu does (omarchy system logout), which closes
+# this session's apps; greetd then shows the login screen.
+set -euo pipefail
+target=${1:-}
+[[ $target =~ ^[a-z_][a-z0-9_-]*$ ]] || target=""
+DATA=${OMARCHY_GREETER_DATA:-/var/lib/omarchy-greeter}
+LOGOUT=${OMARCHY_GREETER_LOGOUT:-omarchy-system logout}
+
+dir="$DATA/$(id -un)"
+if [[ -w $dir ]]; then
+  if [[ -n $target ]]; then
+    printf '%s %s\n' "$(date +%s)" "$target" > "$dir/.switch-to.tmp"
+    chmod 600 "$dir/.switch-to.tmp"
+    mv -f "$dir/.switch-to.tmp" "$dir/switch-to"
+  else
+    # A plain sign-out clears any earlier choice, so it is never replayed.
+    rm -f "$dir/switch-to"
+  fi
+fi
+# shellcheck disable=SC2086  # a command and its argument
+exec $LOGOUT

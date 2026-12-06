@@ -14,6 +14,7 @@ install:
 	install -Dm644 systemd/user/omarchy-greeter-lock-update.service "$(DESTDIR)/usr/lib/systemd/user/omarchy-greeter-lock-update.service"
 	install -Dm755 bin/omarchy-greeter-sessions "$(DESTDIR)/usr/bin/omarchy-greeter-sessions"
 	install -Dm755 bin/omarchy-greeter-switch "$(DESTDIR)/usr/bin/omarchy-greeter-switch"
+	install -Dm755 bin/omarchy-greeter-sign-out "$(DESTDIR)/usr/bin/omarchy-greeter-sign-out"
 	install -Dm755 bin/omarchy-greeter-session-watch "$(DESTDIR)/usr/bin/omarchy-greeter-session-watch"
 	install -Dm644 lib/patch-lock.py "$(DESTDIR)/usr/lib/omarchy-greeter/patch-lock.py"
 	install -Dm644 lock/GreeterLockView.qml "$(DESTDIR)/usr/lib/omarchy-greeter/lock-ui/GreeterLockView.qml"

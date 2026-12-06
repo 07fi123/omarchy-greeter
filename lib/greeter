@@ -83,7 +83,7 @@ export QML_XHR_ALLOW_FILE_READ=1
 systemd-cat --identifier=omarchy-greeter prlimit --core=1 "$HYPRLAND" --config "$SHARE/greeter.lua" <&0 &
 pid=$!
 # Stopped by greetd (or systemd): never leave Hyprland holding the displays.
-trap 'kill "$pid" 2>/dev/null; exit 0' TERM HUP INT
+trap 'kill "$pid" 2>/dev/null; [[ -e $STATE/launched ]] && rm -f "$FAILS"; exit 0' TERM HUP INT
 
 # The login screen writes up once its windows are there.
 for (( waited = 0; waited < UP_WAIT * 4; waited++ )); do

@@ -19,7 +19,7 @@ Item {
   readonly property string dataDir: shell.dataDir
   readonly property bool showsUi: shell.showsUi(screenName)
 
-  Component.onCompleted: pw.focusInput()
+  Component.onCompleted: { loadLooks(); pw.focusInput() }
 
   // ---- sizing (matches the selected user's desktop) ----------------------
   //
@@ -59,7 +59,8 @@ Item {
   property var looks: ({})        // name -> { colors, background, video, avatar, theme }
   readonly property var look: userName && looks[userName] ? looks[userName] : null
 
-  onUsersChanged: { for (var i = 0; i < users.length; i++) if (!looks[users[i].name]) loadLook(users[i].name) }
+  function loadLooks() { for (var i = 0; i < users.length; i++) if (!looks[users[i].name]) loadLook(users[i].name) }
+  onUsersChanged: loadLooks()
   onUserNameChanged: {
     pw.text = ""
     loginFailed = false
