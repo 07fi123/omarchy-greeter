@@ -53,4 +53,23 @@ rm -f "$state/failures"
 : > "$state/handover"
 equal "Ctrl+Alt+Backspace: Omarchy's, once" "omarchy-own brandon" "$(run works)"
 equal "and ours again after" "" "$(run works)"
+# The account selected first, from greetd-start's hints (in $OMARCHY_GREETER_RUN).
+hints=$OMARCHY_GREETER_RUN; mkdir -p "$hints"
+rm -f "$state/failures" "$state/last-user"
+echo alice > "$hints/default-user"
+run works >/dev/null
+equal "no one yet: Omarchy's account" "alice" "$(cat "$state/last-user")"
+echo bob > "$state/last-user"
+run works >/dev/null
+equal "then whoever signed in last" "bob" "$(cat "$state/last-user")"
+sleep 1.1; echo carol > "$hints/signed-in"
+run works >/dev/null
+equal "a boot sign-in counts" "carol" "$(cat "$state/last-user")"
+sleep 1.1; echo dave > "$state/last-user"
+run works >/dev/null
+equal "once: a later sign-in here wins" "dave" "$(cat "$state/last-user")"
+rm -f "$state/last-user" "$hints/signed-in"; echo 'x;rm -rf /' > "$hints/default-user"
+run works >/dev/null
+check_not "an odd hint is ignored" test -e "$state/last-user"
+rm -f "$hints/default-user"
 finish

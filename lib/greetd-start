@@ -110,29 +110,42 @@ fi
 (( recent >= 3 )) && stock "greetd started $recent times in the last minute"
 install -d -m 700 -o "$greeter_user" -g "$greeter_user" "$STATE" || stock "cannot create $STATE"
 
-# The account selected first is the last one to sign in here. Before anyone
-# has, it is the account Omarchy's own login screen is for (the last word of
-# its command, as omarchy system login writes it).
-if [[ ! -e $STATE/last-user ]]; then
-  omarchy_user=${stock_command##* }
-  if [[ $omarchy_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id "$omarchy_user" >/dev/null 2>&1 &&
-    printf '%s\n' "$omarchy_user" > "$STATE/last-user.tmp" 2>/dev/null; then
-    chown "$greeter_user:" "$STATE/last-user.tmp" 2>/dev/null
-    mv -f "$STATE/last-user.tmp" "$STATE/last-user"
+# Hints for which account the login screen selects first, in this root-owned
+# folder (never written into the greeter's own state folder as root; lib/greeter
+# copies them there as the greeter user):
+#  - default-user: the account Omarchy's own login screen is for (the last word
+#    of its command, as omarchy system login writes it), selected until
+#    anyone has signed in through ours;
+#  - signed-in: the account an automatic sign-in at boot started (our boot pass
+#    or Omarchy's autologin), the last to sign in even though no login screen
+#    saw it.
+valid_user() { [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id "$1" >/dev/null 2>&1; }
+hint() {  # hint <file> <account or empty>
+  if [[ -n $2 ]] && valid_user "$2"; then
+    printf '%s\n' "$2" > "$OUT_DIR/$1.tmp" && chmod 644 "$OUT_DIR/$1.tmp" && mv -f "$OUT_DIR/$1.tmp" "$OUT_DIR/$1"
+  else
+    rm -f "$OUT_DIR/$1"
   fi
-fi
+}
+hint default-user "${stock_command##* }"
 
-# The boot pass: tried once per boot, and never on top of Omarchy's own
-# autologin. Our own mark, not only greetd's runfile: greetd writes that only
-# once the session started, so a sign-in that fails (an expired account, say)
-# would otherwise be offered again on every restart, and greetd would give up.
-# Its reasons go to the journal with greetd's own output.
+# The first start of a boot: the boot pass, tried once per boot and never on
+# top of Omarchy's own autologin. Our own mark, not only greetd's runfile:
+# greetd writes that only once the session started, so a sign-in that fails
+# (an expired account, say) would otherwise be offered again on every
+# restart, and greetd would give up. Its reasons go to the journal with
+# greetd's own output.
 TRIED=$OUT_DIR/boot-pass-tried
 boot_user=""
-if [[ -z $(toml_value initial_session command) && ! -e $RUNFILE && ! -e $TRIED ]]; then
+if [[ ! -e $RUNFILE && ! -e $TRIED ]]; then
   : > "$TRIED" || stock "cannot write $TRIED"
-  boot_user=$("$LIB/boot-pass-check") || boot_user=""
-  [[ $boot_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || boot_user=""
+  if [[ -n $(toml_value initial_session command) ]]; then
+    hint signed-in "$(toml_value initial_session user)"
+  else
+    boot_user=$("$LIB/boot-pass-check") || boot_user=""
+    [[ $boot_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || boot_user=""
+    hint signed-in "$boot_user"
+  fi
 fi
 
 {

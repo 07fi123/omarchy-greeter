@@ -20,6 +20,8 @@
 set -o pipefail
 
 SHARE=${OMARCHY_GREETER_SHARE:-/usr/share/omarchy-greeter}
+# greetd-start's hints (root-owned) for the account selected first.
+HINTS=${OMARCHY_GREETER_RUN:-/run/omarchy-greeter}
 # Kept across greeter runs (greetd-start makes it, owned by the greeter user).
 STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
 FAILS=$STATE/failures
@@ -62,6 +64,21 @@ fi
 [[ -r $SHARE/greeter/shell.qml && -r $SHARE/greeter.lua ]] || own "it is not installed" "$@"
 if ! command -v quickshell >/dev/null || ! command -v "$HYPRLAND" >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
 rm -f "$STATE/launched" "$STATE/up" "$STATE/handover"
+
+# The account selected first: the last to sign in. An automatic sign-in at
+# boot counts (once: a sign-in through the login screen after it is newer);
+# before anyone has signed in, the account Omarchy's own login screen is for.
+hinted() {  # hinted <file>: its account, if it names one
+  local name
+  name=$(head -n 1 "$HINTS/$1" 2>/dev/null)
+  [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && printf '%s' "$name"
+}
+remember() { printf '%s\n' "$1" > "$STATE/last-user.tmp" && mv -f "$STATE/last-user.tmp" "$STATE/last-user"; }
+if [[ -e $HINTS/signed-in && ( ! -e $STATE/last-user || $HINTS/signed-in -nt $STATE/last-user ) ]] && name=$(hinted signed-in); then
+  remember "$name"
+elif [[ ! -e $STATE/last-user ]] && name=$(hinted default-user); then
+  remember "$name"
+fi
 stamp 1 || own "it cannot count its failures" "$@"
 
 # The keyboard the password is typed with: Omarchy's helper, as its own login

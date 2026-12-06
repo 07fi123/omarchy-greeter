@@ -62,13 +62,12 @@ out=$run/greetd.toml
 
 stock; : > "$TMP/conf"
 equal "starts greetd with our copy" "greetd --config $out" "$(start)"
-equal "first selection: Omarchy's own account" "$me" "$(cat "$TMP/state/last-user")"
-echo someone-else > "$TMP/state/last-user"
-start >/dev/null
-equal "after that, whoever signed in last" "someone-else" "$(cat "$TMP/state/last-user")"
-rm -f "$TMP/state/last-user"
+equal "hint: Omarchy's own account" "$me" "$(cat "$run/default-user")"
+check_not "nothing written into the greeter's own folder" test -e "$TMP/state/last-user"
 stock "/usr/share/omarchy/default/splash/greeter no-such-account-xyz"; start >/dev/null
-check_not "an account that does not exist is not remembered" test -e "$TMP/state/last-user"
+check_not "no hint for an account that does not exist" test -e "$run/default-user"
+stock "/usr/share/omarchy/default/splash/greeter"; start >/dev/null
+check_not "no hint for Omarchy's command without an account" test -e "$run/default-user"
 stock; start >/dev/null
 check "our login screen, handed Omarchy's" grep -qx "command = \"$lib/greeter /usr/share/omarchy/default/splash/greeter $me\"" "$out"
 check "Omarchy's PAM service kept" grep -qx 'service = "omarchy-login"' "$out"
@@ -82,6 +81,7 @@ echo "$me" > "$TMP/boot-user"
 start >/dev/null
 check "boot pass: one sign-in" grep -qx "user = \"$me\"" <(sed -n '/initial_session/,$p' "$out")
 check "boot pass: our session command" grep -qx "command = \"$lib/login-session\"" "$out"
+equal "boot pass: hint that it signed in" "$me" "$(cat "$run/signed-in")"
 touch "$TMP/greetd.run"
 start >/dev/null
 check_not "never once greetd has run this boot" grep -q initial_session "$out"
@@ -89,11 +89,14 @@ rm -f "$TMP/greetd.run"
 start >/dev/null; again >/dev/null
 check_not "tried once per boot, even if greetd never wrote its runfile" grep -q initial_session "$out"
 printf '\n[initial_session]\ncommand = "/x/login-session"\nuser = "%s"\n' "$me" >> "$TMP/config.toml"
+rm -f "$run/signed-in"
 start >/dev/null
 equal "Omarchy's own autologin kept, ours not added" "1" "$(grep -c initial_session "$out")"
+equal "Omarchy's autologin: hint that it signed in" "$me" "$(cat "$run/signed-in")"
 echo 'bad;name' > "$TMP/boot-user"; stock
 start >/dev/null
 check_not "an odd name from the check is ignored" grep -q initial_session "$out"
+check_not "and no hint for it" test -e "$run/signed-in"
 rm -f "$TMP/boot-user"
 
 # Restarting over and over: Omarchy's own, until a minute has passed.
