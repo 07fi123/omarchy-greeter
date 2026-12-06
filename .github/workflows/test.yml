@@ -35,3 +35,31 @@ jobs:
           useradd -m tester
           chown -R tester: "$GITHUB_WORKSPACE"
           su tester -c "cd '$GITHUB_WORKSPACE' && make check test"
+
+  # The weekly run is the early warning for a change in Omarchy's lock screen,
+  # and a failed scheduled run is easy to miss: open an issue (or add to the
+  # open one) so it is seen.
+  report:
+    needs: test
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the issue
+        run: |
+          title="Weekly check failed against Omarchy's latest lock screen"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          body="The weekly run failed: $RUN_URL
+
+          Most likely Omarchy changed its lock screen and lib/patch-lock.py no longer fits. Installed copies fall back to Omarchy's own lock until a release fixes it."
+          if [[ -n $number ]]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
