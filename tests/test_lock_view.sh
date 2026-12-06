@@ -14,7 +14,7 @@ done
 [[ -x $qml ]] || { echo "  skipped: no $qml"; finish; exit; }
 
 build() {
-  rm -rf "$TMP/lock" && cp -r "$source/." "$TMP/lock/" &&
+  rm -rf "$TMP/lock" && cp -R "$source/." "$TMP/lock/" &&
     python3 -I "$REPO/lib/patch-lock.py" "$TMP/lock" "omarchy-greeter:primary-lock" "$REPO/lock" "$REPO/theme" &&
     cp "$REPO/tests/lock_harness/main.qml" "$TMP/lock/"
 }

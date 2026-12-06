@@ -10,7 +10,7 @@ notes=$TMP/notifications
 cat > "$fake/omarchy" <<SH
 #!/bin/bash
 # omarchy plugin clone omarchy.lock -> ~/.config/omarchy/plugins/<user>.lock
-if [[ \$1 == plugin && \$2 == clone ]]; then mkdir -p "\$HOME/.config/omarchy/plugins/$me.lock" && cp -r $stock/. "\$HOME/.config/omarchy/plugins/$me.lock/"; fi
+if [[ \$1 == plugin && \$2 == clone ]]; then mkdir -p "\$HOME/.config/omarchy/plugins/$me.lock" && cp -R $stock/. "\$HOME/.config/omarchy/plugins/$me.lock/"; fi
 if [[ \$1 == plugin && \$2 == remove ]]; then rm -rf "\$HOME/.config/omarchy/plugins/$me.lock"; fi
 exit 0
 SH

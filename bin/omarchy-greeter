@@ -234,7 +234,7 @@ human_users() {
     '$3 >= min && $3 <= max && $7 !~ /(nologin|false)$/ {print $1}'
 }
 
-is_admin() { id -nG "$1" 2>/dev/null | tr ' ' '\n' | grep -qx wheel; }
+is_admin() { grep -qx wheel <<<"$(id -nG "$1" 2>/dev/null | tr ' ' '\n')"; }
 
 cmd_user_list() {
   local name full

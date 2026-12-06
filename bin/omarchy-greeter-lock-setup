@@ -192,7 +192,7 @@ give_up() {
 # Build the patched lock beside the clone first, from the current stock one.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp -r /usr/share/omarchy/shell/plugins/lock/. "$work/"
+cp -R /usr/share/omarchy/shell/plugins/lock/. "$work/"
 python3 -I "$PATCH" "$work" "$MARK" "${ui_dirs[@]}" ||
   give_up "the built-in lock changed and the patch no longer fits" \
     "Omarchy's lock changed and the multi-user lock could not be applied; using the built-in lock (form on every monitor)."

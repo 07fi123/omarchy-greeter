@@ -89,7 +89,7 @@ shoot_login jordan login-jordan.jpg
 
 echo "Lock screen (off-screen):"
 lock=$work/lock
-cp -r /usr/share/omarchy/shell/plugins/lock "$lock"
+cp -R /usr/share/omarchy/shell/plugins/lock "$lock"
 python3 -I "$root/lib/patch-lock.py" "$lock" "omarchy-greeter:primary-lock" "$root/lock" "$root/theme" >/dev/null
 # The demo account's published files, not the machine's.
 sed -i "s|/var/lib/omarchy-greeter/|$work/state/|g; s|/etc/hostname|$work/hostname|" "$lock/GreeterLockView.qml"
@@ -98,7 +98,7 @@ mkdir -p "$work/state/alex"
 cp "$work/looks/alex/background-blur.jpg" "$work/state/alex/"
 echo "$work/looks/alex/background.jpg 1" > "$work/state/alex/source"
 # Stand-ins (tests/lock_harness), but with a FileView that reads files.
-cp -r "$root/tests/lock_harness" "$work/harness"
+cp -R "$root/tests/lock_harness" "$work/harness"
 cat > "$work/harness/Quickshell/Io/FileView.qml" <<'QML'
 import QtQuick
 QtObject {
