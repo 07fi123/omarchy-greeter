@@ -180,13 +180,15 @@ ShellRoot {
   }
 
   // Up: lib/greeter's watchdog ends a run whose login screen never appears.
-  // Only once a monitor with the form has its window on screen, and not with
-  // nothing to show (that run should end and count as a failure).
+  // Only once a monitor with the form has its window on screen, or there is
+  // no monitor at all yet (nothing to draw on, but alive: the form shows
+  // when one is connected); never with no accounts to show (that run should
+  // end and count as a failure).
   property bool shown: false
   onShownChanged: if (shown && demo) console.log("omarchy-greeter: form on screen")
   Timer {
     interval: 300
-    running: !greeter.demo && greeter.shown && greeter.users.length > 0
+    running: !greeter.demo && (greeter.shown || Quickshell.screens.length === 0) && greeter.users.length > 0
     onTriggered: markUp.running = true
   }
   Process {
@@ -337,10 +339,11 @@ ShellRoot {
       WlrLayershell.keyboardFocus: greeter.showsUi(modelData.name) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
       color: "#000000"
 
-      // On screen at last: what lib/greeter's watchdog waits for.
-      function checkShown() { if (backingWindowVisible && greeter.showsUi(modelData.name)) greeter.shown = true }
-      onBackingWindowVisibleChanged: checkShown()
-      Component.onCompleted: checkShown()
+      // On screen at last: what lib/greeter's watchdog waits for. A binding,
+      // so a change of primary monitor counts too; latched in greeter.shown.
+      readonly property bool formShown: backingWindowVisible && greeter.showsUi(modelData.name)
+      onFormShownChanged: if (formShown) greeter.shown = true
+      Component.onCompleted: if (formShown) greeter.shown = true
 
       LoginScreen {
         anchors.fill: parent

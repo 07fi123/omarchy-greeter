@@ -5,9 +5,9 @@ anchors:
   - the form shows only on the primary monitor (/etc/omarchy-greeter.conf),
     other monitors black but still passing typing through;
   - who is signed in, and every account (for the account list);
-  - switching user: opens the login screen while this session stays locked;
-  - unlocks when logind says so (SDDM does when you log back into this
-    session from the login screen), so switching back takes one password;
+  - switching user: after this account's password, signs out to the login
+    screen (greetd runs one session at a time);
+  - unlocks when logind says so (loginctl unlock-session);
   - a session out of sight never unlocks, blanks or holds the reader.
 
 The layout is not patched: it is replaced. Omarchy's LockView.qml is kept,
@@ -180,9 +180,9 @@ rep("Service.qml", '''  property string pendingPassword: ""
   // Session state from logind (omarchy-greeter-session-watch):
   //  - a session that goes to the background unlocked locks itself, so a
   //    session you are not looking at is always locked;
-  //  - logind "unlock" (SDDM sends it when you log back into this session
-  //    from the login screen) unlocks, but only once the session is in front
-  //    again, so the unlock is drawn live instead of leaving a stale frame;
+  //  - logind "unlock" (loginctl unlock-session) unlocks, but only once the
+  //    session is in front, so the unlock is drawn live instead of leaving a
+  //    stale frame;
   //  - logind "lock" (loginctl lock-session) locks.
   property bool sessionActive: true
   // A logind unlock waits for the session to come back to the front, for at

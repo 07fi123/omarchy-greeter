@@ -3,9 +3,8 @@
 # lock screen:
 #   active / inactive   the session came to the front / went to the background
 #                       (printed once at start with the current state)
-#   lock / unlock       logind asked the session to lock / unlock: SDDM sends
-#                       unlock when you log back into this session from the
-#                       login screen; `loginctl lock-session` sends lock.
+#   lock / unlock       logind asked the session to lock / unlock
+#                       (`loginctl lock-session` / `unlock-session`).
 #                       An unlock is also kept for 15 s in
 #                       $XDG_RUNTIME_DIR/omarchy-greeter-unlock and announced
 #                       again by the next watcher, so a shell restart in

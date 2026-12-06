@@ -123,9 +123,8 @@ make check
 step "Versioning $tag"
 sed -i "s/^## Unreleased\$/## $version ($(date +%F))/" CHANGELOG.md
 sed -i -E "s/^pkgver=.*/pkgver=$version/; s/^pkgrel=.*/pkgrel=1/" PKGBUILD
-sed -i -E "s/^Version=.*/Version=$version/" theme/metadata.desktop
-if [[ -n $(git status --porcelain PKGBUILD theme/metadata.desktop CHANGELOG.md) ]]; then
-  git commit -q -m "Release $tag" PKGBUILD theme/metadata.desktop CHANGELOG.md
+if [[ -n $(git status --porcelain PKGBUILD CHANGELOG.md) ]]; then
+  git commit -q -m "Release $tag" PKGBUILD CHANGELOG.md
 fi
 
 # Undo the version commit if anything below fails before publishing.
