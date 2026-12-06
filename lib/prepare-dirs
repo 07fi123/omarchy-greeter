@@ -25,7 +25,7 @@ while IFS=: read -r name _ uid gid _ home shell; do
   [[ -L $dir ]] && rm -f "$dir"
   install -d -m 700 -o "$uid" -g "$gid" "$dir"
   # (Nothing in the folder is read here: publish-view opens those files
-  # safely, and drops a stale session marker.)
+  # safely.)
   accounts+=("$name")
 
   [[ -d $home ]] || continue

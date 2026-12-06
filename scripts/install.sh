@@ -61,7 +61,7 @@ else
 fi
 cat <<'EOF'
 
-omarchy-greeter is installed. Log out (or reboot) to see the new login screen.
+omarchy-greeter is installed. Reboot to see the new login screen.
 After your next login, find its settings in the Omarchy menu under Setup > Login & Lock,
 or run: omarchy-greeter status
 EOF

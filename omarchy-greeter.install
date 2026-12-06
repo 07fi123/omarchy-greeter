@@ -48,8 +48,14 @@ post_upgrade() {
     echo ">> omarchy-greeter now runs on greetd, Omarchy's login manager since 4.6: one account is signed in at a time,"
     echo ">> and switching user on the lock screen signs you out (after your password). Reboot to see it (greetd keeps its old login screen until it restarts)."
   fi
-  local accounts
-  accounts=$(sed -nE 's/^[[:space:]]*boot_unlock[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p' /etc/omarchy-greeter.conf 2>/dev/null | tail -n1)
+  local accounts conf=${OMARCHY_GREETER_CONF_FILE:-/etc/omarchy-greeter.conf}
+  accounts=$(sed -nE 's/^[[:space:]]*boot_unlock[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p' "$conf" 2>/dev/null | tail -n1)
+  # 1.x took a list; greetd signs in one account: keep the first, so the
+  # setting, `omarchy-greeter status` and this notice all say the same.
+  if [[ $accounts == *,* ]]; then
+    sed -i -E "s/^([[:space:]]*boot_unlock[[:space:]]*=[[:space:]]*)[^[:space:]#]*/\1${accounts%%,*}/" "$conf"
+    accounts=${accounts%%,*}
+  fi
   if (( $(vercmp "$2" 2.0.0) < 0 )) && [[ -n $accounts && $accounts != no && $accounts != yes ]]; then
     echo ">> One password at boot (${accounts%%,*}) now signs that account straight in to its desktop after the"
     echo ">> disk password, without the login screen. Turn it off with: omarchy-greeter boot-pass off ${accounts%%,*}"

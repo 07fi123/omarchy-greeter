@@ -453,7 +453,7 @@ cmd_update() {
   # The checks above are for clear messages; the root step repeats them on
   # its own copy, so nothing can swap the file between check and install.
   as_root _install "$file" "$work/signature.sshsig" "$latest"
-  notify "omarchy-greeter updated" "Version $latest; takes effect at your next login."
+  notify "omarchy-greeter updated" "Version $latest; takes effect at your next login (the login screen at the next reboot)."
 }
 
 cmd_auto_update() {

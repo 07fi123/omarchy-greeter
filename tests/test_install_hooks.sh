@@ -26,4 +26,10 @@ check_not "old files removed" test -e "$TMP/old-selected"
 
 rm -f "$SDDM_PAM"
 check "no SDDM PAM file: fine" remove_sddm_leftovers
+# 1.x boot-pass lists become their first account on upgrade.
+echo 'boot_unlock=alice,bob' > "$OMARCHY_GREETER_CONF_FILE"
+vercmp() { echo -1; }
+for_each_account() { echo "each $*" >> "$TMP/calls"; }
+post_upgrade 2.0.0 1.1.2 >/dev/null 2>&1
+equal "a 1.x list keeps its first account" "boot_unlock=alice" "$(cat "$OMARCHY_GREETER_CONF_FILE")"
 finish

@@ -13,8 +13,8 @@ account. This version moves to greetd, so it needs Omarchy 4.6 (for Omarchy
   boot splash's last picture up until it is ready, as Omarchy's does.
 - **One account is signed in at a time.** Switching user on the lock screen
   now asks for your own password, signs you out (closing your apps), and
-  opens the login screen with the other account selected. Nobody else at
-  your locked screen can sign you out.
+  opens the login screen with the other account selected, so nobody else at
+  your locked screen can use it to sign you out.
 - **Never locked out.** If this login screen fails three times, does not
   show up within 25 seconds, or greetd keeps restarting, Omarchy's own login
   screen comes up instead. `omarchy-greeter login-screen off` switches to

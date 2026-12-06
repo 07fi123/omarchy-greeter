@@ -283,8 +283,9 @@ Item {
 
     // ---- accounts, bottom-left ---------------------------------------------
 
-    // Every account the login screen offers; choosing another one opens the
-    // login screen with it selected, while this session stays locked.
+    // Every account the login screen offers; choosing another one asks for
+    // this account's password, then signs out to the login screen with it
+    // selected.
     AccountList {
       id: accountList
       st: formStyle
@@ -426,17 +427,15 @@ Item {
 
   // ---- switching user ------------------------------------------------------
   //
-  // Switching to another account hands the monitors to its session, and the
-  // monitors reset and re-sync on the way (about a second or two of no new
-  // picture, more on some monitors, nothing software can skip). So it is made
-  // to look intended, like Windows' "Switching user":
+  // Switching user signs this session out (once the password is confirmed),
+  // and greetd's login screen takes over the monitors. So it is made to look
+  // intended, like Windows' "Switching user":
   //  - leaving, the screen fades to black with "Switching to <name>" and the
-  //    switch happens on plain black, so this session's last picture is black
-  //    and coming back to it never shows a stale, frozen lock screen;
-  //  - out of sight, the curtain stays down;
-  //  - arriving, it lifts only once frames are flowing smoothly again (the
-  //    resets are over), and the password field has the keyboard.
-  // If a switch does not happen, the screen comes back after a few seconds.
+  //    sign-out happens on plain black;
+  //  - arriving (a lock that came back to the front), it lifts only once
+  //    frames are flowing smoothly again, and the password field has the
+  //    keyboard.
+  // If the sign-out does not happen, the screen comes back after a while.
   property string leavingLabel: ""
   // Timing of a switch in the journal (omarchy-shell), to tune it by.
   function note(text) { console.log("omarchy lock " + new Date().toISOString() + " " + text) }
