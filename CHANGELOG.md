@@ -2,6 +2,15 @@
 
 What changed in each release, for the people using it. Newest first.
 
+## Unreleased
+
+- **A login screen that freezes is replaced.** If Hyprland stops answering
+  after the login screen is up, it is ended within about half a minute and
+  Omarchy's own login screen comes up, as when it never shows at all.
+- **What PAM says shows under the form**, such as "Place your finger on the
+  fingerprint reader" when sign-in also takes a fingerprint, instead of a
+  silent wait.
+
 ## 2.0.1 (2026-12-06)
 
 - **Fixed:** `omarchy-greeter user list` and `user admin` could, rarely,

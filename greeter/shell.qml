@@ -204,11 +204,17 @@ ShellRoot {
   property bool authenticating: false
   property string pending: ""
   property string pendingUser: ""
+  // What PAM says along the way without asking anything ("Place your finger
+  // on the fingerprint reader", a module's error): shown under the form, so
+  // a reader that is waiting for a finger is not a silent wait.
+  property string authNote: ""
+  property bool authNoteIsError: false
 
   function login(name, password) {
     if (authenticating || !name) return
     if (demo) { loginFailed(); return }
     authenticating = true
+    authNote = ""
     pending = password
     pendingUser = name
     authTimeout.restart()
@@ -216,6 +222,7 @@ ShellRoot {
   }
 
   function refuse() {
+    authNote = ""
     pending = ""
     authenticating = false
     launching = false
@@ -241,7 +248,11 @@ ShellRoot {
     target: Greetd
 
     function onAuthMessage(message, error, responseRequired, echoResponse) {
-      if (!responseRequired) return
+      if (!responseRequired) {
+        greeter.authNote = String(message || "").trim().slice(0, 200)
+        greeter.authNoteIsError = !!error
+        return
+      }
       // PAM asks for the password once; anything after that (a new password
       // for an expired one, say) has no answer here.
       if (greeter.pending === "") {

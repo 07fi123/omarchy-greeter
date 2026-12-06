@@ -316,7 +316,8 @@ Item {
     faceIcon: ""
     status: ""
     statusGlyph: ""
-    message: ""
+    message: root.shell.authNote
+    messageIsError: root.shell.authNoteIsError
 
     passwordBox.placeholder: root.loginFailed ? "Wrong password, try again" : "Password"
     passwordBox.failed: root.loginFailed

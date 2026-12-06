@@ -11,7 +11,7 @@ _scratch=${OMARCHY_GREETER_TEST_TMP:-$(mktemp -d)}
 export OMARCHY_GREETER_TEST_TMP=$_scratch
 # One-word stand-ins (scripts quote these), each saying what was refused.
 mkdir -p "$_scratch/refuse"
-for _cmd in logout greetd hyprland systemctl; do
+for _cmd in logout greetd hyprland hyprctl systemctl; do
   printf '#!/bin/bash\nexec %q %q "$@"\n' "$_refuse" "$_cmd" > "$_scratch/refuse/$_cmd"
   chmod +x "$_scratch/refuse/$_cmd"
 done
@@ -20,6 +20,7 @@ export OMARCHY_GREETER_LOGOUT=$_scratch/refuse/logout
 export OMARCHY_GREETER_GREETD=$_scratch/refuse/greetd
 export OMARCHY_GREETER_HYPRLAND=$_scratch/refuse/hyprland
 export OMARCHY_GREETER_SYSTEMCTL=$_scratch/refuse/systemctl
+export OMARCHY_GREETER_HYPRCTL=$_scratch/refuse/hyprctl
 export OMARCHY_GREETER_DATA=$_scratch/data
 export OMARCHY_GREETER_STATE=$_scratch/state
 export OMARCHY_GREETER_RUN=$_scratch/run

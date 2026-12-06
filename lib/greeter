@@ -11,8 +11,9 @@
 #  - it failed to start a session three times within two minutes (each run
 #    counts as failed until the login screen says a session was launched);
 #  - it did not show up within 25 seconds (Hyprland up but no login screen,
-#    as after a Hyprland update that changes the config API): that run is
-#    ended and counts as three;
+#    as after a Hyprland update that changes the config API), or Hyprland
+#    stopped answering later on (frozen): that run is ended and counts as
+#    three;
 #  - its state folder cannot be written, so failures could not be counted;
 #  - there is no XDG_RUNTIME_DIR (no proper login session for it);
 #  - Ctrl+Alt+Backspace was pressed on it (once, until the next start).
@@ -120,6 +121,40 @@ if [[ ! -e $STATE/up ]] && kill -0 "$pid" 2>/dev/null; then
   kill "$pid" 2>/dev/null
   sleep 2
   kill -9 "$pid" 2>/dev/null
+fi
+
+# Up, then alive: a Hyprland that stops answering its own IPC (frozen, and
+# the login screen with it) is ended and counts as three failures, so the
+# next run is Omarchy's. Only once it has answered at least once (one
+# without IPC is never taken for frozen), only after ALIVE_MISSES failed
+# checks in a row (a suspend in between costs one at most), and not once a
+# session was handed over (Hyprland is on its way out then).
+HYPRCTL=${OMARCHY_GREETER_HYPRCTL:-hyprctl}
+ALIVE_EVERY=${OMARCHY_GREETER_ALIVE_EVERY:-10}
+ALIVE_MISSES=3
+instance="" answered=false misses=0
+alive() {
+  [[ -n $instance ]] || instance=$(timeout 5 "$HYPRCTL" instances -j 2>/dev/null |
+    jq -r --argjson p "$pid" '[.[] | select(.pid == $p) | .instance][0] // empty' 2>/dev/null)
+  [[ -n $instance ]] && HYPRLAND_INSTANCE_SIGNATURE=$instance timeout 5 "$HYPRCTL" version >/dev/null 2>&1
+}
+if [[ -e $STATE/up ]]; then
+  while kill -0 "$pid" 2>/dev/null && [[ ! -e $STATE/launched ]]; do
+    # In the background, so a stop from greetd is handled at once.
+    sleep "$ALIVE_EVERY" &
+    wait $!
+    kill -0 "$pid" 2>/dev/null && [[ ! -e $STATE/launched ]] || break
+    if alive; then
+      answered=true misses=0
+    elif $answered && (( ++misses >= ALIVE_MISSES )); then
+      echo "omarchy-greeter: Hyprland stopped answering; ending this run" >&2
+      stamp 2
+      kill "$pid" 2>/dev/null
+      sleep 2
+      kill -9 "$pid" 2>/dev/null
+      break
+    fi
+  done
 fi
 wait "$pid"
 
