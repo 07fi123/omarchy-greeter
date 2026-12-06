@@ -185,10 +185,12 @@ ShellRoot {
   // when one is connected); never with no accounts to show (that run should
   // end and count as a failure).
   property bool shown: false
+  // With no monitor connected Qt lists one placeholder screen with no name.
+  readonly property bool noMonitor: !Quickshell.screens.some(function(s) { return s.name !== "" })
   onShownChanged: if (shown && demo) console.log("omarchy-greeter: form on screen")
   Timer {
     interval: 300
-    running: !greeter.demo && (greeter.shown || Quickshell.screens.length === 0) && greeter.users.length > 0
+    running: !greeter.demo && (greeter.shown || greeter.noMonitor) && greeter.users.length > 0
     onTriggered: markUp.running = true
   }
   Process {
