@@ -2,7 +2,7 @@
 
 What changed in each release, for the people using it. Newest first.
 
-## Unreleased
+## 1.1.2 (2026-12-06)
 
 - **Fixed: the multi-user lock screen stopped loading on Omarchy 4.6.**
   Omarchy's lock gained a handler that ours repeated, so the shell refused
