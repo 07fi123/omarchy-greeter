@@ -37,7 +37,7 @@ printf '#!/bin/bash\necho omarchy-own "$@"\n' > "$TMP/own"
 chmod +x "$fake"/* "$TMP/own"
 install -d -m 700 "$TMP/rt"
 run() { echo "$1" > "$TMP/mode"; PATH=$fake:$PATH OMARCHY_GREETER_HYPRLAND=hypr OMARCHY_GREETER_UP_WAIT=1 \
-  OMARCHY_GREETER_HYPRCTL=$fake/hyprctl OMARCHY_GREETER_ALIVE_EVERY=0.2 \
+  OMARCHY_GREETER_HYPRCTL=$fake/hyprctl OMARCHY_GREETER_ALIVE_EVERY=${ALIVE_EVERY:-0.2} \
   XDG_RUNTIME_DIR=$TMP/rt timeout 20 "$REPO/lib/greeter" "$TMP/own" alex 2>/dev/null; }
 fails() { grep -c . "$state/failures" 2>/dev/null || echo 0; }
 
@@ -107,5 +107,13 @@ printf '%s\n' 1 0 0 1 0 0 1 1 1 1 1 1 1 1 1 1 > "$TMP/answers"; echo 2 > "$TMP/s
 run stays >/dev/null
 equal "two misses in a row: left alone" "1" "$(fails)"
 check_not "nothing left running" pgrep -f "^sleep 30$"
+rm -f "$state/failures"
+# Hyprland ending (a session handed over) is not held up by the wait
+# between checks.
+: > "$TMP/answers"; echo 1 > "$TMP/stay-for"
+start=$(date +%s)
+ALIVE_EVERY=10 run stays >/dev/null
+check "an exit is followed at once, not after the check interval" test $(( $(date +%s) - start )) -lt 4
+check_not "and no nap left running" pgrep -f "^sleep 10$"
 rm -f "$state/failures"
 finish

@@ -62,6 +62,7 @@ Item {
   function loadLooks() { for (var i = 0; i < users.length; i++) if (!looks[users[i].name]) loadLook(users[i].name) }
   onUsersChanged: loadLooks()
   onUserNameChanged: {
+    root.shell.authNote = ""
     pw.text = ""
     loginFailed = false
     pw.focusInput()

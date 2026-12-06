@@ -221,8 +221,9 @@ ShellRoot {
     Greetd.createSession(name)
   }
 
+  // A note PAM gave stays after a refusal (an account locked after too many
+  // tries, say), until the next try or another account is picked.
   function refuse() {
-    authNote = ""
     pending = ""
     authenticating = false
     launching = false
@@ -249,6 +250,8 @@ ShellRoot {
 
     function onAuthMessage(message, error, responseRequired, echoResponse) {
       if (!responseRequired) {
+        // Only during a sign-in: a late message must not sit under an idle form.
+        if (!greeter.authenticating) return
         greeter.authNote = String(message || "").trim().slice(0, 200)
         greeter.authNoteIsError = !!error
         return
