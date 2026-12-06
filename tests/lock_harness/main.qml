@@ -85,9 +85,14 @@ Window {
         return
       }
       console.warn("harness: tab=" + win.tabResults.join(","))
-      // Switching user: the curtain falls first, the switch comes after it.
+      // Switching user signs out, so it needs this account's password: a
+      // wrong one changes nothing; the right one drops the curtain first,
+      // and the switch comes after it.
       win.events = []
-      l.leaveFor("sam")
+      l.askSwitch("sam")
+      l.confirmSwitch("wrong")
+      console.warn("harness: wrong-switch=" + l.switchFailed + " " + l.switchTo + " " + (win.events.indexOf("switch:sam") >= 0) + " " + l.curtainDown)
+      l.confirmSwitch("right")
       win.note("chose")
       switchStep.start()
     }

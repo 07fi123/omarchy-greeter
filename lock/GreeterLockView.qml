@@ -1,12 +1,14 @@
 import QtQuick
 import Quickshell.Io
+import Quickshell.Services.Pam
 import qs.Commons
 import qs.Commons as Commons
 
 // omarchy-greeter's lock layout: the same screen as the login screen, as on
 // Windows, where the lock screen is where you sign back in. The shared form
-// (AccountForm.qml), every account bottom-left (choosing another one opens
-// the login screen with it selected), the machine top-left, Sleep / Restart /
+// (AccountForm.qml), every account bottom-left (choosing another one signs
+// this account out, with its password, and opens the login screen with that
+// one selected: one account is signed in at a time), the machine top-left, Sleep / Restart /
 // Shut down bottom-right, and the account's pre-blurred background.
 //
 // It is loaded by the generated LockView.qml (see lib/patch-lock.py), which
@@ -137,13 +139,20 @@ Item {
     function onSubmitted() {
       var submitted = root.passwordText
       root.passwordTextEdited("")
-      if (submitted.length > 0) root.submitPassword(submitted)
+      if (submitted.length === 0) return
+      if (root.switchTo !== "") root.confirmSwitch(submitted)
+      else root.submitPassword(submitted)
     }
     function onKeyFilter(event) {
       root.wakeRequested()
       // Waking a blanked display can stall the compositor, and a held key
       // would then repeat into the field. Only Backspace/Delete may repeat.
       if (event.isAutoRepeat && event.key !== Qt.Key_Backspace && event.key !== Qt.Key_Delete) {
+        event.accepted = true
+        return
+      }
+      if (event.key === Qt.Key_Escape && root.switchTo !== "") {
+        root.cancelSwitch()
         event.accepted = true
         return
       }
@@ -256,12 +265,16 @@ Item {
       picture: root.avatarPath ? "file://" + root.avatarPath : ""
       status: "Locked"
       statusGlyph: ""
-      message: root.fingerprintConfigured
+      message: root.switchTo !== ""
+        ? (root.switchFailed ? "Wrong password. Esc to stay signed in" : "Signing out closes your open apps. Esc to stay signed in")
+        : root.fingerprintConfigured
         ? (root.fingerprintUnavailable ? Commons.I18n.t("lock.fingerprintUnavailable") : "\u{f0237}  Or touch the fingerprint reader")
         : ""
-      messageIsError: root.fingerprintConfigured && root.fingerprintUnavailable
+      messageIsError: root.switchTo !== "" ? root.switchFailed : (root.fingerprintConfigured && root.fingerprintUnavailable)
 
-      passwordBox.placeholder: root.authenticatingPassword ? Commons.I18n.t("lock.checking")
+      passwordBox.placeholder: root.switchTo !== ""
+        ? (switchPam.active ? Commons.I18n.t("lock.checking") : "Your password, to switch to " + root.switchLabel)
+        : root.authenticatingPassword ? Commons.I18n.t("lock.checking")
         : (root.failureMessage.length > 0 ? root.failureMessage : Commons.I18n.t("lock.enterPassword"))
       passwordBox.failed: root.failureMessage.length > 0
       passwordBox.busy: root.authenticatingPassword
@@ -282,11 +295,12 @@ Item {
       anchors.leftMargin: 36 * formStyle.ui
       anchors.bottomMargin: 36 * formStyle.ui
       accounts: root.accountRows
-      selected: root.me
+      selected: root.switchTo !== "" ? root.switchTo : root.me
       onChosen: (name) => {
         root.wakeRequested()
-        if (name === root.me) root.forcePasswordFocus()
-        else root.leaveFor(name)
+        if (name === root.me) root.cancelSwitch()
+        else root.askSwitch(name)
+        root.forcePasswordFocus()
       }
       onTyped: (text) => {
         root.forcePasswordFocus()
@@ -343,6 +357,70 @@ Item {
         hoverInk: formStyle.error
         onClicked: root.powerRequested("poweroff")
       }
+    }
+  }
+
+  // ---- signing out to switch -----------------------------------------------
+  //
+  // One account is signed in at a time (greetd), so switching signs this one
+  // out, closing its apps. Only this account's owner may do that: picking
+  // another account asks for this account's password (Omarchy's own lock PAM
+  // service, so failed tries count toward the same lockout), then the screen
+  // fades out and omarchy-greeter-switch signs out to the login screen with
+  // that account selected. The lock itself is never unlocked on the way.
+  property string switchTo: ""
+  property bool switchFailed: false
+  readonly property string switchLabel: {
+    for (var i = 0; i < root.accountRows.length; i++)
+      if (root.accountRows[i].name === root.switchTo) return root.accountRows[i].label
+    return root.switchTo
+  }
+  property string switchPassword: ""
+  function askSwitch(name) {
+    if (switchPam.active || leaving.running) return
+    root.switchTo = name
+    root.switchFailed = false
+    root.passwordTextEdited("")
+  }
+  function cancelSwitch() {
+    if (switchPam.active) switchPam.abort()
+    root.switchTo = ""
+    root.switchFailed = false
+    root.switchPassword = ""
+    root.passwordTextEdited("")
+  }
+  function confirmSwitch(password) {
+    if (switchPam.active || !root.me) return
+    root.switchPassword = password
+    root.switchFailed = false
+    if (!switchPam.start()) {
+      root.switchPassword = ""
+      root.switchFailed = true
+    }
+  }
+  function answerSwitchPrompt() {
+    if (!switchPam.active || !switchPam.responseRequired) return
+    switchPam.respond(root.switchPassword)
+    root.switchPassword = ""
+  }
+  PamContext {
+    id: switchPam
+    config: "omarchy-lock-password"
+    user: root.me
+    onResponseRequiredChanged: root.answerSwitchPrompt()
+    onPamMessage: root.answerSwitchPrompt()
+    onCompleted: function(result) {
+      root.switchPassword = ""
+      if (result === PamResult.Success && root.switchTo !== "") {
+        root.leaveFor(root.switchTo)
+      } else {
+        root.switchFailed = true
+        root.pw.shake()
+      }
+    }
+    onError: function(error) {
+      root.switchPassword = ""
+      root.switchFailed = true
     }
   }
 
@@ -413,9 +491,11 @@ Item {
       }
     }
   }
+  // Signing out closes this session's apps first, which can take a while;
+  // the screen comes back only if the session is still here well after.
   Timer {
     id: notSwitched
-    interval: 3000
+    interval: 20000
     onTriggered: if (root.sessionActive) lifting.start()
   }
 

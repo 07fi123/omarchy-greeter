@@ -6,8 +6,9 @@
 #
 # Machine-wide (asks for an admin password):
 #   omarchy-greeter monitor [focused|all|<name>]  which monitor shows the login and lock forms
+#   omarchy-greeter login-screen [on|off]       this login screen, or Omarchy's own (greetd)
 #   omarchy-greeter boot-pass [on|off|toggle] [account]
-#                                               disk password at boot also logs this account in once
+#                                               disk password at boot signs this one account in
 #   omarchy-greeter video [on|off]              allow video backgrounds on the login screen
 #   omarchy-greeter screen-off [seconds]        login screen turns the displays off (0: never)
 #
@@ -75,7 +76,8 @@ root_set() {  # root_set <key> <value>, only the known keys and values
   local key=$1 value=$2
   case $key in
     primary) [[ $value =~ ^[A-Za-z0-9_.-]*$ ]] || die "not a monitor name: $value" ;;
-    boot_unlock) [[ $value == "no" || $value =~ ^[a-z_][a-z0-9_-]{0,31}(,[a-z_][a-z0-9_-]{0,31})*$ ]] || die "boot_unlock is no or a list of accounts" ;;
+    boot_unlock) [[ $value == "no" || $value =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "boot_unlock is no or one account" ;;
+    login_screen) [[ $value == "yes" || $value == "no" ]] || die "login_screen is yes or no" ;;
     video) [[ $value == "yes" || $value == "no" ]] || die "video is yes or no" ;;
     screen_off) [[ $value =~ ^[0-9]{1,4}$ ]] || die "screen_off is a number of seconds" ;;
     *) die "unknown setting: $key" ;;
@@ -113,38 +115,48 @@ cmd_monitor() {
   fi
 }
 
-# boot_unlock= in the machine config: "no" or the accounts allowed to use it.
+# boot_unlock= in the machine config: "no" or the one account greetd signs
+# in after a typed disk password (older versions allowed a list: their first).
 boot_pass_accounts() {
   local value
   value=$(conf_get boot_unlock)
   [[ $value == "no" || $value == "yes" ]] && value=""
-  printf '%s' "$value"
+  printf '%s' "${value%%,*}"
 }
 
 cmd_boot_pass() {
-  local mode=${1:-} account=${2:-$(id -un)} list new=() a
-  list=$(boot_pass_accounts)
+  local mode=${1:-} account=${2:-$(id -un)} current
+  current=$(boot_pass_accounts)
   case $mode in
-    "") [[ ",$list," == *",$account,"* ]] && echo on || echo off ;;
+    "") [[ $current == "$account" ]] && echo on || echo off ;;
     on|off)
       [[ $account =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "not an account name: $account"
       # Turning it off works for an account that was deleted since.
       [[ $mode == off ]] || getent passwd "$account" >/dev/null || die "no account named $account"
-      IFS=, read -r -a current <<<"$list"
-      for a in "${current[@]}"; do [[ -n $a && $a != "$account" ]] && new+=("$a"); done
-      [[ $mode == on ]] && new+=("$account")
-      list=$(IFS=,; printf '%s' "${new[*]}")
-      as_root _set boot_unlock "${list:-no}"
       if [[ $mode == on ]]; then
-        notify "One password at boot" "On for $account: after the disk password, its first login skips the account password."
-        echo "One password at boot is on for $account (takes effect at the next boot)."
+        as_root _set boot_unlock "$account"
+        notify "One password at boot" "On for $account: the disk password signs it in, straight to its desktop."
+        echo "One password at boot is on for $account${current:+ (instead of $current)}; from the next boot."
       else
+        [[ $current == "$account" ]] && as_root _set boot_unlock no
         notify "One password at boot" "Off for $account: the login screen always asks for its password."
         echo "One password at boot is off for $account."
       fi
       ;;
     toggle) if [[ $(cmd_boot_pass "" "$account") == "on" ]]; then cmd_boot_pass off "$account"; else cmd_boot_pass on "$account"; fi ;;
     *) die "usage: omarchy-greeter boot-pass [on|off|toggle] [account]" ;;
+  esac
+}
+
+# Our login screen in greetd, or Omarchy's own (lib/greetd-start reads it
+# when greetd starts, so it shows from the next logout or reboot).
+cmd_login_screen() {
+  case ${1:-} in
+    "") [[ $(conf_get login_screen) == "no" ]] && echo off || echo on ;;
+    on) as_root _set login_screen yes; echo "The omarchy-greeter login screen shows from the next logout or reboot." ;;
+    off) as_root _set login_screen no; echo "Omarchy's own login screen shows from the next logout or reboot." ;;
+    toggle) if [[ $(cmd_login_screen) == "on" ]]; then cmd_login_screen off; else cmd_login_screen on; fi ;;
+    *) die "usage: omarchy-greeter login-screen [on|off|toggle]" ;;
   esac
 }
 
@@ -489,6 +501,14 @@ cmd_hook_ensure() {
 }
 
 cmd_status() {
+  local greeting=off
+  [[ $(cmd_login_screen) == on ]] && greeting=on
+  if [[ $greeting == on && -r /run/omarchy-greeter/greetd.toml ]] && ! grep -q 'omarchy-greeter/greeter ' /run/omarchy-greeter/greetd.toml; then
+    greeting="on, but greetd is running Omarchy's own (see: journalctl -u greetd)"
+  elif [[ $greeting == on && ! -r /run/omarchy-greeter/greetd.toml ]]; then
+    greeting="on from greetd's next start"
+  fi
+  echo "Multi-user login screen:     $greeting"
   echo "Login and lock forms on:     $(cmd_monitor)"
   local accounts boot_status
   accounts=$(boot_pass_accounts)
@@ -511,6 +531,7 @@ cmd_status() {
 case ${1:-status} in
   status) cmd_status ;;
   monitor) shift; cmd_monitor "$@" ;;
+  login-screen) shift; cmd_login_screen "$@" ;;
   boot-pass) shift; cmd_boot_pass "$@" ;;
   video) shift; cmd_video "$@" ;;
   screen-off) shift; cmd_screen_off "$@" ;;

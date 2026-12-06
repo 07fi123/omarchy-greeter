@@ -12,7 +12,7 @@ Nice=10
 MemoryMax=1G
 TasksMax=64
 # Root, but only for what it needs: read the account's folder, write the
-# view, chown to sddm and drop to nobody for decoding.
+# view, chown to the login screen's group and drop to nobody for decoding.
 ProtectSystem=strict
 ReadWritePaths=/var/lib/omarchy-greeter
 ProtectHome=yes

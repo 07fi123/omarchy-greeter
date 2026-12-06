@@ -2,68 +2,24 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
 
-// Omarchy login screen for several users, laid out like Windows: the
-// selected account centered (avatar, name, password), every account listed
-// bottom-left, power bottom-right. Each account's own blurred background
-// and theme colors (published by omarchy-greeter-sync into dataDir) follow
-// the selection, revealed with the desktop's slanted wipe. The form is the
-// same one the lock screen uses (AccountForm.qml).
-Rectangle {
+// One monitor's login screen (shell.qml draws one per monitor and holds what
+// they share), laid out like Windows: the selected account centered (avatar,
+// name, password), every account listed bottom-left, power bottom-right.
+// Each account's own blurred background and theme colors (published by
+// omarchy-greeter-sync into dataDir) follow the selection, revealed with the
+// desktop's slanted wipe. The form is the same one the lock screen uses
+// (AccountForm.qml).
+Item {
   id: root
-  width: 1920
-  height: 1080
-  color: "#000000"
 
-  readonly property string dataDir: (typeof config !== "undefined" && config.dataDir) ? String(config.dataDir) : "/var/lib/omarchy-greeter/.view"
-  readonly property string settingsFile: (typeof config !== "undefined" && config.settingsFile) ? String(config.settingsFile) : "/etc/omarchy-greeter.conf"
-  readonly property string bootFlag: (typeof config !== "undefined" && config.bootFlag) ? String(config.bootFlag) : "/run/omarchy-greeter/boot-unlock-hint"
+  required property var shell
+  property string screenName: ""
+  property real pixelRatio: 1
 
-  // ---- primary monitor ---------------------------------------------------
-  //
-  // Only the primary monitor shows the login screen; the others stay black.
-  // If the primary is not connected, every monitor shows it, so a missing
-  // monitor can never leave you without a password field.
-  property string primaryOutput: ""
-  readonly property bool primaryConnected: {
-    var screens = Qt.application.screens
-    for (var i = 0; i < screens.length; i++) if (screens[i].name === primaryOutput) return true
-    return false
-  }
-  readonly property bool showsUi: primaryOutput === "" || !primaryConnected || Screen.name === primaryOutput
+  readonly property string dataDir: shell.dataDir
+  readonly property bool showsUi: shell.showsUi(screenName)
 
-  // ---- one password at boot ----------------------------------------------
-  //
-  // Set while the first login after a typed disk password may skip the
-  // account password (see boot-unlock-auth). PAM decides; this only changes
-  // what the field says.
-  // The accounts the boot pass is armed for (a world-readable hint next to
-  // the root-only mark; the PAM step decides, this only shows it).
-  property var bootAccounts: []
-  readonly property bool bootUnlocked: bootAccounts.indexOf(userName) >= 0
-  // The boot pass only starts new sessions (boot-unlock-auth enforces it).
-  readonly property bool bootPassFor: bootUnlocked && !userRunning
-
-  Timer {
-    interval: 1500
-    running: root.showsUi
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: root.readText(root.bootFlag, function(text) {
-      text = text.trim()
-      root.bootAccounts = /^[a-z_][a-z0-9_-]*(,[a-z_][a-z0-9_-]*)*$/.test(text) ? text.split(",") : []
-    })
-  }
-
-  Component.onCompleted: {
-    readText(settingsFile, function(text) {
-      var m = text.match(/^\s*primary\s*=\s*(\S*)/m)
-      root.primaryOutput = m ? m[1] : ""
-    })
-    pw.focusInput()
-    addDemoUsers()
-  }
-
-  readonly property string syncFile: (typeof config !== "undefined" && config.syncFile) ? String(config.syncFile) : "/var/lib/sddm/omarchy-greeter-selected"
+  Component.onCompleted: pw.focusInput()
 
   // ---- sizing (matches the selected user's desktop) ----------------------
   //
@@ -78,135 +34,39 @@ Rectangle {
     var m = display.monitors || {}
     // Each monitor is { scale, width, ... } (older data: just the scale).
     function scaleOf(v) { return Number(v && typeof v === "object" ? v.scale : v) }
-    var s = scaleOf(m[Screen.name])
+    var s = scaleOf(m[root.screenName])
     if (!(s > 0)) {
       // Unknown connector: use any of the user's scales.
       for (var k in m) { s = scaleOf(m[k]); break }
     }
     // Clamped: these come from files each account writes.
-    return s > 0 ? Math.min(Math.max(s, 0.5), 4) : Screen.devicePixelRatio
+    return s > 0 ? Math.min(Math.max(s, 0.5), 4) : root.pixelRatio
   }
   readonly property real fontBase: Number(display.fontBaseSize) > 0 ? Math.min(Math.max(Number(display.fontBaseSize), 7), 24) : 12
-  property real ui: userScale / Math.max(Screen.devicePixelRatio, 0.5) * fontBase / 12
+  property real ui: userScale / Math.max(root.pixelRatio, 0.5) * fontBase / 12
   Behavior on ui { enabled: root.settled; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
   readonly property string fontFamily: display.fontFamily ? String(display.fontFamily) : "JetBrainsMono Nerd Font"
 
   // ---- users -------------------------------------------------------------
 
-  property var users: []          // [{ name, realName, icon }]
-  property int current: -1
-  readonly property var user: current >= 0 && current < users.length ? users[current] : null
+  readonly property var users: shell.users       // [{ name, realName }]
+  readonly property int current: {
+    for (var i = 0; i < users.length; i++) if (users[i].name === shell.selected) return i
+    return -1
+  }
+  readonly property var user: current >= 0 ? users[current] : null
   readonly property string userName: user ? user.name : ""
   property var looks: ({})        // name -> { colors, background, video, avatar, theme }
   readonly property var look: userName && looks[userName] ? looks[userName] : null
 
-  // Demo accounts for screenshots: theme.conf demoUsers=name:Real Name,...
-  // (unset in normal use; the real accounts come from SDDM).
-  readonly property string demoUsers: (typeof config !== "undefined" && config.demoUsers) ? String(config.demoUsers) : ""
-  readonly property string demoHost: (typeof config !== "undefined" && config.demoHost) ? String(config.demoHost) : ""
-  function addDemoUsers() {
-    if (!demoUsers) return
-    var list = demoUsers.split(",")
-    for (var i = 0; i < list.length; i++) {
-      var parts = list[i].split(":")
-      if (parts[0]) root.addUser({ name: parts[0].trim(), realName: (parts[1] || "").trim(), icon: "" })
-    }
-  }
-
-  Repeater {
-    id: userCollector
-    model: root.demoUsers ? 0 : userModel
-    delegate: Item {
-      required property string name
-      required property string realName
-      required property string icon
-      Component.onCompleted: root.addUser({ name: name, realName: realName, icon: icon })
-    }
-  }
-
-  property string requestedUser: ""
-  property real requestedStamp: 0
-  function applyRequestedUser() {
-    if (!requestedUser) return
-    for (var i = 0; i < users.length; i++) {
-      if (users[i].name === requestedUser) {
-        requestedUser = ""
-        selectUser(i)
-        return
-      }
-    }
-  }
-
-  // Has this account a session running (Locked) or not (Log in)? A root
-  // service asks logind and keeps this file current (publish-view --sessions).
-  function readSession(name) {
-    readText(dataDir + "/" + name + "/session", function(id) {
-      setLook(name, "running", /^[0-9a-zA-Z]+$/.test(id.trim()))
-    })
-  }
-  Timer {
-    interval: 5000
-    repeat: true
-    running: root.showsUi
-    onTriggered: { for (var i = 0; i < root.users.length; i++) root.readSession(root.users[i].name) }
-  }
-  readonly property bool userRunning: !!(look && look.running)
-
-  function addUser(entry) {
-    var list = users.slice()
-    list.push(entry)
-    users = list
-    loadLook(entry.name)
-    if (current < 0 || entry.name === userModel.lastUser) current = list.length - 1
-    applyRequestedUser()
-  }
-
-  function selectUser(index, fromOtherScreen) {
-    if (users.length === 0) return
-    index = ((index % users.length) + users.length) % users.length
-    if (index === current && fromOtherScreen) return
-    current = index
-    if (!fromOtherScreen) publishSelection()
+  onUsersChanged: { for (var i = 0; i < users.length; i++) if (!looks[users[i].name]) loadLook(users[i].name) }
+  onUserNameChanged: {
     pw.text = ""
     loginFailed = false
-    authenticating = false
     pw.focusInput()
   }
 
   function fileUrl(path) { return "file://" + path }
-
-  // Each monitor runs its own copy of this screen with nothing shared in
-  // memory, so the selected user is passed between them through a small file.
-  property string lastSeenSelection: ""
-  readonly property real startedAt: Date.now()
-
-  function publishSelection() {
-    if (!userName) return
-    var stamp = Date.now() + " " + userName
-    lastSeenSelection = stamp
-    var xhr = new XMLHttpRequest()
-    try {
-      xhr.open("PUT", fileUrl(syncFile))
-      xhr.send(stamp)
-    } catch (e) {}
-  }
-
-  Timer {
-    interval: 200
-    running: root.users.length > 1
-    repeat: true
-    onTriggered: root.readText(root.syncFile, function(text) {
-      text = text.trim()
-      if (!text || text === root.lastSeenSelection) return
-      root.lastSeenSelection = text
-      // Ignore what an earlier greeter left behind.
-      if (Number(text.split(" ")[0]) < root.startedAt) return
-      var name = text.slice(text.indexOf(" ") + 1)
-      for (var i = 0; i < root.users.length; i++) {
-        if (root.users[i].name === name) root.selectUser(i, true)
-      }
-    })
-  }
 
   function readText(path, done) {
     var xhr = new XMLHttpRequest()
@@ -246,7 +106,6 @@ Rectangle {
   }
   function settle() {
     if (settled) return
-    quiet = requestedStamp > 0
     settled = true
   }
   Timer { interval: 1500; running: true; onTriggered: root.settle() }
@@ -288,34 +147,10 @@ Rectangle {
       setLook(name, "display", parsed)
     })
     readText(dir + "theme.name", function(text) { setLook(name, "theme", text.trim()) })
-    readSession(name)
-    readSwitchTo(name)
     readText(dir + "video", function(text) {
       var file = text.trim()
-      setLook(name, "video", /^background\.(mp4|webm|mkv|mov|m4v)$/.test(file) ? fileUrl(dir + file) : "")
+      setLook(name, "video", root.shell.videoAllowed && /^background\.(mp4|webm|mkv|mov|m4v)$/.test(file) ? fileUrl(dir + file) : "")
     })
-  }
-
-  // A lock screen's "Switch user" names the account to preselect.
-  // Only a request made just before this login screen opened counts, and
-  // the newest one wins (several accounts may have left one). Read again
-  // shortly after opening, in case the request was still being copied.
-  function readSwitchTo(name) {
-    readText(dataDir + "/" + name + "/switch-to", function(text) {
-      var parts = text.trim().split(" ")
-      var stamp = Number(parts[0])
-      if (parts.length !== 2 || !(stamp > 0)) return
-      if (stamp < root.startedAt / 1000 - 15 || stamp > Date.now() / 1000 + 2) return
-      if (stamp <= root.requestedStamp) return
-      root.requestedStamp = stamp
-      root.requestedUser = parts[1]
-      root.applyRequestedUser()
-    })
-  }
-  Timer {
-    interval: 400
-    running: root.showsUi
-    onTriggered: { for (var i = 0; i < root.users.length; i++) root.readSwitchTo(root.users[i].name) }
   }
 
   // ---- palette (follows the selected user's theme) -----------------------
@@ -344,47 +179,26 @@ Rectangle {
 
   function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
-  // ---- session & auth ----------------------------------------------------
+  // ---- signing in ----------------------------------------------------------
 
   property bool loginFailed: false
-  property bool authenticating: false
+  readonly property bool authenticating: shell.authenticating
   property bool capsGuess: false
-  readonly property bool capsOn: (typeof keyboard !== "undefined" && keyboard && keyboard.capsLock) || capsGuess
-
-  // The Omarchy session (uwsm), which runs the per-user services this
-  // login screen and the lock rely on. SDDM's session list answers its own
-  // roles only: FileRole = Qt.UserRole + 2, ExecRole = Qt.UserRole + 5.
-  property int sessionIndex: {
-    var fallback = -1
-    for (var i = 0; i < sessionModel.rowCount(); i++) {
-      var index = sessionModel.index(i, 0)
-      var file = String(sessionModel.data(index, Qt.UserRole + 2) || "")
-      var exec = String(sessionModel.data(index, Qt.UserRole + 5) || "")
-      if (/(^|\/)omarchy\.desktop$/.test(file)) return i
-      if (fallback < 0 && (file.indexOf("uwsm") !== -1 || exec.indexOf("uwsm") !== -1)) fallback = i
-    }
-    return fallback >= 0 ? fallback : sessionModel.lastIndex
-  }
+  readonly property bool capsOn: capsGuess
 
   function login() {
-    if (!userName || authenticating || !showsUi) return
-    if (pw.text.length === 0 && !bootPassFor) return
-    authenticating = true
+    if (!userName || authenticating || !showsUi || pw.text.length === 0) return
     loginFailed = false
-    sddm.login(userName, pw.text, sessionIndex)
+    shell.login(userName, pw.text)
   }
 
   Connections {
-    target: sddm
+    target: root.shell
     function onLoginFailed() {
-      root.authenticating = false
       root.loginFailed = true
-      pw.text = ""
-      pw.shake()
-      pw.focusInput()
-    }
-    function onLoginSucceeded() {
-      root.loginFailed = false
+      root.pw.text = ""
+      root.pw.shake()
+      root.pw.focusInput()
     }
   }
 
@@ -410,8 +224,8 @@ Rectangle {
     for (var i = 0; i < users.length; i++) {
       var u = users[i], l = looks[u.name] || {}
       var c = l.colors || {}
-      rows.push({ name: u.name, label: u.realName || u.name, picture: l.avatar || "", faceIcon: u.icon || "",
-                  accent: c.accent || "", ink: c.background || "", signedIn: !!l.running })
+      rows.push({ name: u.name, label: u.realName || u.name, picture: l.avatar || "", faceIcon: "",
+                  accent: c.accent || "", ink: c.background || "", signedIn: false })
     }
     return rows
   }
@@ -435,7 +249,7 @@ Rectangle {
       fallbackColor: root.cBackground
       animate: root.settled
       onReadyChanged: root.trySettle()
-      decodeSize: Qt.size(Math.ceil(root.width * Screen.devicePixelRatio), Math.ceil(root.height * Screen.devicePixelRatio))
+      decodeSize: Qt.size(Math.ceil(root.width * root.pixelRatio), Math.ceil(root.height * root.pixelRatio))
     }
 
     Loader {
@@ -498,17 +312,16 @@ Rectangle {
     displayName: root.user ? (root.user.realName || root.user.name) : ""
     userName: root.userName
     picture: root.look && root.look.avatar ? root.look.avatar : ""
-    faceIcon: root.user ? root.user.icon : ""
-    status: root.userRunning ? "Signed in · locked" : ""
-    statusGlyph: root.userRunning ? "" : ""
-    message: root.bootPassFor && !root.loginFailed ? "Your disk password already unlocked this account" : ""
+    faceIcon: ""
+    status: ""
+    statusGlyph: ""
+    message: ""
 
-    passwordBox.placeholder: root.loginFailed ? "Wrong password, try again"
-      : (root.bootPassFor ? "Press Enter to sign in" : (root.userRunning ? "Password to unlock" : "Password"))
+    passwordBox.placeholder: root.loginFailed ? "Wrong password, try again" : "Password"
     passwordBox.failed: root.loginFailed
     passwordBox.busy: root.authenticating
     passwordBox.capsOn: root.capsOn
-    passwordBox.openLock: root.bootPassFor
+    passwordBox.openLock: false
     passwordBox.inputEnabled: root.showsUi
   }
 
@@ -524,10 +337,10 @@ Rectangle {
       if (event.key === Qt.Key_CapsLock) root.capsGuess = !root.capsGuess
       // Up/Down step through the accounts without leaving the field.
       if (event.key === Qt.Key_Down) {
-        root.selectUser(root.current + 1)
+        root.shell.step(1)
         event.accepted = true
       } else if (event.key === Qt.Key_Up) {
-        root.selectUser(root.current - 1)
+        root.shell.step(-1)
         event.accepted = true
       }
     }
@@ -550,7 +363,7 @@ Rectangle {
     accounts: root.accountRows
     selected: root.userName
     onChosen: (name) => {
-      for (var i = 0; i < root.users.length; i++) if (root.users[i].name === name) root.selectUser(i)
+      root.shell.select(name)
       root.pw.focusInput()
     }
     onTyped: (text) => {
@@ -566,7 +379,7 @@ Rectangle {
     anchors.top: parent.top
     anchors.margins: 28 * root.ui
     textFormat: Text.PlainText
-    text: "  " + (root.demoHost || sddm.hostName)
+    text: "  " + root.shell.hostName
     color: root.alpha(root.cForeground, 0.8)
     font.family: root.fontFamily
     font.pixelSize: 14 * root.ui
@@ -580,25 +393,22 @@ Rectangle {
 
     PowerButton {
       st: formStyle
-      visible: sddm.canSuspend || root.demoUsers !== ""
       glyph: "\u{f04b2}"
       label: "Sleep"
-      onClicked: sddm.suspend()
+      onClicked: root.shell.power("suspend")
     }
     PowerButton {
       st: formStyle
-      visible: sddm.canReboot || root.demoUsers !== ""
       glyph: "\u{f0709}"
       label: "Restart"
-      onClicked: sddm.reboot()
+      onClicked: root.shell.power("reboot")
     }
     PowerButton {
       st: formStyle
-      visible: sddm.canPowerOff || root.demoUsers !== ""
       glyph: "\u{f0425}"
       label: "Shut down"
       hoverInk: root.cError
-      onClicked: sddm.powerOff()
+      onClicked: root.shell.power("poweroff")
     }
   }
 

@@ -1,11 +1,11 @@
 #!/bin/bash
-# share/hyprland.lua: which monitor settings the login screen's compositor applies.
+# share/greeter.lua: what the login screen's compositor applies.
 source "$(dirname "$0")/lib.sh"
 lua=$(command -v lua5.4 || command -v lua) || { echo "  skipped: no lua"; finish; exit; }
 fx=$TMP/fixtures
 mkdir -p "$fx/.view/alex"
 printf 'primary=DP-2\n' > "$fx/omarchy-greeter.conf"
-printf '[Last]\nUser=alex\nSession=/usr/share/wayland-sessions/omarchy.desktop\n' > "$fx/state.conf"
+mkdir -p "$fx/greeter" && echo alex > "$fx/greeter/last-user"
 cat > "$fx/.view/alex/monitors" <<'M'
 DP-1 3840x2160@120 0x0 1 0
 DP-2 2560x1440@144 3840x0 1.25 1
@@ -23,6 +23,7 @@ check_not "absurd scale refused" grep -q 'monitor huge' <<<"$out"
 check_not "odd name refused" grep -q 'bad;name' <<<"$out"
 check "primary focus wired up" grep -qx 'on monitor.added' <<<"$out"
 check_not "no Lua errors" grep -q 'skipped' <<<"$out"
+check "starts our login screen" grep -q '^exec quickshell --path /usr/share/omarchy-greeter/greeter/shell.qml' <<<"$out"
 
 # Screens off after screen_off seconds without typing (default 120); a key
 # press starts the count again.
@@ -47,8 +48,11 @@ out=$("$lua" "$REPO/tests/greeter_lua_harness.lua" "$REPO" "$fx" 2>&1)
 equal "at most 16 monitors" "16" "$(grep -c '^monitor' <<<"$out")"
 
 # A missing state file or view: still loads, applies nothing.
-rm -f "$fx/state.conf"
+rm -f "$fx/greeter/last-user"
 out=$("$lua" "$REPO/tests/greeter_lua_harness.lua" "$REPO" "$fx" 2>&1)
 check_not "no last user: no monitors" grep -q '^monitor' <<<"$out"
+echo '../../etc' > "$fx/greeter/last-user"
+out=$("$lua" "$REPO/tests/greeter_lua_harness.lua" "$REPO" "$fx" 2>&1)
+check_not "an odd last user is ignored" grep -q '^monitor' <<<"$out"
 check_not "and no errors" grep -q 'skipped' <<<"$out"
 finish

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stands in for a command with real effects in tests (tests/lib.sh); fails loudly.
+echo "tests/refuse: a test reached a real '$*'" >&2
+exit 97

@@ -22,3 +22,9 @@ finish() {
   echo "  $passes passed, $fails failed"
   (( fails == 0 ))
 }
+
+# Nothing a test runs may act on this machine: commands with real effects
+# that the scripts take from the environment default to a refusing stand-in
+# here (a test that means to check one points it at its own fake).
+export OMARCHY_GREETER_LOGOUT="$REPO/tests/refuse logout"
+export OMARCHY_GREETER_DATA=$TMP/data

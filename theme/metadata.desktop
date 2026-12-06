@@ -1,9 +1,0 @@
-[SddmGreeterTheme]
-Name=Omarchy Greeter
-Description=Multi-user Omarchy login screen that follows each user's background and theme
-Author=omarchy-greeter contributors
-Type=sddm-theme
-Version=1.1.2
-MainScript=Main.qml
-ConfigFile=theme.conf
-QtVersion=6

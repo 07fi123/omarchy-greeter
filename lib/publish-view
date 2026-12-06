@@ -5,10 +5,10 @@
     publish-view --sessions    (as root; who is signed in, for every account)
 
 Each account writes its look into /var/lib/omarchy-greeter/<account>/, a
-folder it owns. The login screen runs as `sddm` and receives every
-password, so it never reads those files directly: this copies them into
-/var/lib/omarchy-greeter/.view/<account>/ (root-owned, readable only by
-sddm) after checking every one:
+folder it owns. The login screen runs as greetd's `greeter` user and
+receives every password, so it never reads those files directly: this
+copies them into /var/lib/omarchy-greeter/.view/<account>/ (root-owned,
+readable only by the greeter group) after checking every one:
 
   - only regular files owned by the account, opened without following
     links or blocking (no symlinks, FIFOs or devices), each with a size cap;
@@ -349,13 +349,24 @@ def write_session(view, name, sessions):
         view.write("session", sessions[name] + "\n")
 
 
+def viewer_gid():
+    """The group the login screen runs in: greetd's greeter (an older
+    install's sddm until greetd's user exists)."""
+    for group in ("greeter", "sddm"):
+        try:
+            return grp.getgrnam(group).gr_gid
+        except KeyError:
+            continue
+    raise KeyError("no greeter or sddm group")
+
+
 def update_sessions():
     """Refresh only the signed-in state of every account's view."""
     sessions = signed_in()
     if not os.path.isdir(VIEW) or os.path.islink(VIEW):
         return 0
     try:
-        sddm_gid = grp.getgrnam("sddm").gr_gid
+        viewer = viewer_gid()
     except KeyError:
         return 1
     for name in sorted(os.listdir(VIEW)):
@@ -365,7 +376,7 @@ def update_sessions():
             pwd.getpwnam(name)
         except KeyError:
             continue
-        view = View(name, sddm_gid)
+        view = View(name, viewer)
         if name in sessions:
             view.write("session", sessions[name] + "\n")
         else:
@@ -422,7 +433,7 @@ def main():
         return 1
     try:
         account = pwd.getpwnam(name)
-        sddm_gid = grp.getgrnam("sddm").gr_gid
+        viewer = viewer_gid()
     except KeyError as e:
         log(f"unknown account or group: {e}")
         return 1
@@ -436,7 +447,7 @@ def main():
                 os.unlink(os.path.join(view_dir, entry))
         log(f"{name}: {e}")
         return 0
-    view = View(name, sddm_gid)
+    view = View(name, viewer)
     # The account may still be writing; go again until a pass saw no change.
     for _ in range(5):
         before = src.signature()

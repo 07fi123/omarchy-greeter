@@ -1,0 +1,69 @@
+#!/bin/bash
+# The login screen, as greetd runs it (greetd-start puts it in greetd's
+# default_session) for the greeter user:
+#
+#   greeter <Omarchy's own login screen command...>
+#
+# Hyprland (greeter.lua) running our Quickshell login screen (greeter/), which
+# hands greetd the session to start and exits. When ours fails to start a
+# session three times within two minutes (it crashed, or would not load after
+# an update), Omarchy's own login screen runs instead, so nobody is ever left
+# without a way to sign in.
+set -uo pipefail
+
+SHARE=${OMARCHY_GREETER_SHARE:-/usr/share/omarchy-greeter}
+# Kept across greeter runs (greetd-start makes it, owned by the greeter user).
+STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
+FAILS=$STATE/failures
+SPLASH=/usr/share/omarchy/default/splash
+
+own() {
+  echo "omarchy-greeter: $1; using Omarchy's own login screen" >&2
+  (( $# > 1 )) || exit 1
+  shift
+  exec "$@"
+}
+
+# Failures within the last two minutes.
+now=$(date +%s)
+recent=0
+if [[ -r $FAILS ]]; then
+  while read -r t; do
+    [[ $t =~ ^[0-9]+$ ]] && (( now - t < 120 )) && recent=$((recent + 1))
+  done < "$FAILS"
+fi
+(( recent >= 3 )) && own "it failed $recent times in two minutes" "$@"
+[[ -r $SHARE/greeter/shell.qml && -r $SHARE/greeter.lua ]] || own "it is not installed" "$@"
+if ! command -v quickshell >/dev/null || ! command -v Hyprland >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
+
+# The keyboard the password is typed with: Omarchy's helper, as its own login
+# screen uses it.
+if [[ -x $SPLASH/layouts ]]; then
+  while IFS='=' read -r key value; do
+    case $key in
+      XKBLAYOUT | XKBVARIANT) export "OMARCHY_SPLASH_$key=$value" ;;
+    esac
+  done < <("$SPLASH/layouts" /etc/vconsole.conf 2>/dev/null)
+fi
+
+# The greeter user has no home of its own to keep caches and state in.
+export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
+export OMARCHY_GREETER_SHARE=$SHARE OMARCHY_GREETER_STATE=$STATE
+# The login screen reads the published looks with XMLHttpRequest.
+export QML_XHR_ALLOW_FILE_READ=1
+
+# Keep the boot splash's last frame up until our window is opaque, as
+# Omarchy's login screen does (default/splash/greeter).
+[[ -e /run/omarchy-splash-hold/adopt ]] && export AQ_SPLASH_ADOPT=1
+
+rm -f "$STATE/launched"
+# A core size of exactly 1 byte: Hyprland can crash on exit with several
+# monitors (aquamarine), and writing that dump only slows the handoff.
+prlimit --core=1 systemd-cat --identifier=omarchy-greeter Hyprland --config "$SHARE/greeter.lua"
+
+# The login screen writes launched once greetd has the session to start.
+if [[ -e $STATE/launched ]]; then
+  rm -f "$FAILS"
+else
+  { [[ -r $FAILS ]] && tail -n 5 "$FAILS"; echo "$now"; } > "$FAILS.tmp" 2>/dev/null && mv -f "$FAILS.tmp" "$FAILS"
+fi

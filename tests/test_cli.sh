@@ -42,14 +42,21 @@ equal "legacy boot_unlock=yes reads as off" "off" "$(og boot-pass)"
 : > "$asked"
 og boot-pass on >/dev/null
 equal "boot-pass on asks for this account" "/usr/bin/omarchy-greeter _set boot_unlock $me" "$(cat "$asked")"
-printf 'boot_unlock=root,%s\n' "$me" > "$conf"
-equal "listed account reads as on" "on" "$(og boot-pass)"
+printf 'boot_unlock=%s\n' "$me" > "$conf"
+equal "the named account reads as on" "on" "$(og boot-pass)"
 : > "$asked"
 og boot-pass off >/dev/null
-equal "boot-pass off keeps the others" "/usr/bin/omarchy-greeter _set boot_unlock root" "$(cat "$asked")"
+equal "boot-pass off turns it off" "/usr/bin/omarchy-greeter _set boot_unlock no" "$(cat "$asked")"
+printf 'boot_unlock=root,%s\n' "$me" > "$conf"
+equal "an older list counts its first account only" "off" "$(og boot-pass)"
 : > "$asked"
 og boot-pass off no-such-account-xyz >/dev/null
-equal "off works for a deleted account" "/usr/bin/omarchy-greeter _set boot_unlock root,$me" "$(cat "$asked")"
+equal "off for an account that is not the one asks nothing" "" "$(cat "$asked")"
+: > "$asked"
+og login-screen off >/dev/null
+equal "login-screen off" "/usr/bin/omarchy-greeter _set login_screen no" "$(cat "$asked")"
+printf 'login_screen=no\n' > "$conf"
+equal "login-screen reads off" "off" "$(og login-screen)"
 check_not "on refuses a deleted account" og boot-pass on no-such-account-xyz
 check_not "bad account names refused" og boot-pass on 'x;rm -rf'
 : > "$asked"
@@ -74,8 +81,8 @@ for step in "_set primary DP-1" "_video yes" "_install /dev/null /dev/null 1.0.0
   check_not "$step needs root" og $step
 done
 
-printf 'primary=\nboot_unlock=alex,sam\n' > "$conf"
-equal "status: boot pass" "One password at boot:        on for alex, sam" "$(og status | grep 'One password')"
+printf 'primary=\nboot_unlock=alex\n' > "$conf"
+equal "status: boot pass" "One password at boot:        on for alex" "$(og status | grep 'One password')"
 printf 'boot_unlock=no\n' > "$conf"
 equal "status: boot pass off" "One password at boot:        off" "$(og status | grep 'One password')"
 equal "status: monitor" "Login and lock forms on:     all" "$(og status | grep 'forms on')"

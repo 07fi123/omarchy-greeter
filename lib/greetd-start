@@ -1,0 +1,95 @@
+#!/bin/bash
+# greetd's ExecStart, through the drop-in omarchy-greeter installs
+# (greetd.service.d/50-omarchy-greeter.conf). Starts greetd with a copy of
+# Omarchy's own configuration (/etc/greetd/config.toml, which
+# `omarchy system login` writes), changed in two places:
+#
+#  1. the login screen is ours (lib/greeter), handed Omarchy's own login
+#     screen command to fall back to;
+#  2. on greetd's first start of a boot, when Omarchy has no autologin of its
+#     own, the boot pass (lib/boot-pass-check) may add a one-time sign-in.
+#
+# Omarchy's file is never edited, so `omarchy system login` and Omarchy's
+# updates keep working on it; this copy is made again on every start, in /run.
+# Anything unexpected starts greetd as Omarchy set it up, so a problem here can
+# never leave the machine without a login screen.
+#
+#   greetd-start [greetd arguments...]
+set -uo pipefail
+
+STOCK=${OMARCHY_GREETER_GREETD_STOCK:-/etc/greetd/config.toml}
+OUT_DIR=${OMARCHY_GREETER_RUN:-/run/omarchy-greeter}
+OUT=$OUT_DIR/greetd.toml
+LIB=${OMARCHY_GREETER_LIB:-/usr/lib/omarchy-greeter}
+CONF=${OMARCHY_GREETER_CONF_FILE:-/etc/omarchy-greeter.conf}
+STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
+RUNFILE=${OMARCHY_GREETER_GREETD_RUNFILE:-/run/greetd.run}
+GREETD=${OMARCHY_GREETER_GREETD:-greetd}
+args=("$@")
+
+stock() {
+  echo "greetd-start: $1; starting Omarchy's own login screen" >&2
+  # No copy left behind to say ours is running (omarchy-greeter status).
+  rm -f "$OUT"
+  exec "$GREETD" "${args[@]}"
+}
+
+conf_value() { sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p" "$CONF" 2>/dev/null | tail -n1; }
+
+# A value from Omarchy's file, read with the simple rules greetd's TOML needs
+# here: [section] headers and key = "value" lines.
+toml_value() {  # toml_value <section> <key>
+  awk -v want="$1" -v key="$2" '
+    /^[[:space:]]*\[/ { s = $0; gsub(/[][[:space:]]/, "", s); next }
+    s == want && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+      v = $0; sub(/^[^=]*=[[:space:]]*/, "", v); sub(/[[:space:]]*(#.*)?$/, "", v)
+      if (v ~ /^".*"$/) { v = substr(v, 2, length(v) - 2) }
+      out = v
+    }
+    END { print out }' "$STOCK"
+}
+
+[[ $(conf_value login_screen) == no ]] && stock "turned off (login_screen=no)"
+[[ -r $STOCK ]] || stock "no $STOCK"
+[[ -x $LIB/greeter ]] || stock "no $LIB/greeter"
+
+stock_command=$(toml_value default_session command)
+[[ -n $stock_command ]] || stock "no login screen command in $STOCK"
+# Safe inside the TOML string and for sh, which greetd runs the command with.
+[[ $stock_command =~ ^[A-Za-z0-9_./\ -]+$ ]] || stock "unexpected characters in $STOCK's command"
+
+# The login screen's own state (last account, failures), kept across boots
+# and writable only by the user greetd runs it as.
+greeter_user=$(toml_value default_session user)
+greeter_user=${greeter_user:-greeter}
+if [[ ! $greeter_user =~ ^[a-z_][a-z0-9_-]*$ ]] || ! id "$greeter_user" >/dev/null 2>&1; then stock "no user $greeter_user"; fi
+install -d -m 755 "$OUT_DIR" || stock "cannot create $OUT_DIR"
+install -d -m 700 -o "$greeter_user" -g "$greeter_user" "$STATE" || stock "cannot create $STATE"
+
+# The boot pass: once per boot (greetd keeps its runfile while the machine is
+# up), and never on top of Omarchy's own autologin. Its reasons go to the
+# journal with greetd's own output.
+boot_user=""
+if [[ -z $(toml_value initial_session command) && ! -e $RUNFILE ]]; then
+  boot_user=$("$LIB/boot-pass-check") || boot_user=""
+  [[ $boot_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || boot_user=""
+fi
+
+{
+  echo "# Made by omarchy-greeter (lib/greetd-start) from $STOCK at greetd's start;"
+  echo "# change that file (omarchy system login) or /etc/omarchy-greeter.conf instead."
+  awk -v cmd="$LIB/greeter $stock_command" '
+    /^[[:space:]]*\[/ { s = $0; gsub(/[][[:space:]]/, "", s) }
+    s == "default_session" && /^[[:space:]]*command[[:space:]]*=/ { print "command = \"" cmd "\""; next }
+    { print }' "$STOCK"
+  if [[ -n $boot_user ]]; then
+    echo
+    echo "[initial_session]"
+    echo "command = \"$LIB/login-session\""
+    echo "user = \"$boot_user\""
+  fi
+} > "$OUT.tmp" || stock "cannot write $OUT"
+chmod 644 "$OUT.tmp" || stock "cannot write $OUT"
+mv -f "$OUT.tmp" "$OUT" || stock "cannot write $OUT"
+
+exec "$GREETD" --config "$OUT" "${args[@]}"
