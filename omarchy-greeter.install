@@ -31,7 +31,7 @@ post_install() {
   # account (the lock screen waits for the next login, which loads it).
   for_each_account /usr/bin/omarchy-greeter menu ensure
   for_each_account /usr/bin/omarchy-greeter hook
-  echo ">> Log out (or reboot) to see the new login screen. Settings: Setup > Login & Lock in the Omarchy menu, or omarchy-greeter status."
+  echo ">> Reboot to see the new login screen (greetd keeps its old one until it restarts). Settings: Setup > Login & Lock in the Omarchy menu, or omarchy-greeter status."
 }
 
 post_upgrade() {
@@ -75,6 +75,6 @@ post_remove() {
   rm -rf /var/lib/omarchy-greeter /run/omarchy-greeter
   # greetd.service loses our drop-in with the package: its next start is Omarchy's own login screen.
   systemctl daemon-reload
-  echo ">> Omarchy's own login screen is back from the next logout or reboot."
+  echo ">> Omarchy's own login screen is back from the next reboot."
   echo ">> Log out and back in so a running desktop switches back to Omarchy's lock screen."
 }

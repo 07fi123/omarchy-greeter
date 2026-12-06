@@ -80,7 +80,7 @@ export QML_XHR_ALLOW_FILE_READ=1
 
 # A core size of exactly 1 byte: Hyprland can crash on exit with several
 # monitors (aquamarine), and writing that dump only slows the handoff.
-systemd-cat --identifier=omarchy-greeter prlimit --core=1 "$HYPRLAND" --config "$SHARE/greeter.lua" &
+systemd-cat --identifier=omarchy-greeter prlimit --core=1 "$HYPRLAND" --config "$SHARE/greeter.lua" <&0 &
 pid=$!
 # Stopped by greetd (or systemd): never leave Hyprland holding the displays.
 trap 'kill "$pid" 2>/dev/null; exit 0' TERM HUP INT

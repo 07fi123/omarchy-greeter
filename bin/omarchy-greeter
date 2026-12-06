@@ -149,12 +149,12 @@ cmd_boot_pass() {
 }
 
 # Our login screen in greetd, or Omarchy's own (lib/greetd-start reads it
-# when greetd starts, so it shows from the next logout or reboot).
+# when greetd starts, so it shows from the next reboot or greetd restart).
 cmd_login_screen() {
   case ${1:-} in
     "") [[ $(conf_get login_screen) == "no" ]] && echo off || echo on ;;
-    on) as_root _set login_screen yes; echo "The omarchy-greeter login screen shows from the next logout or reboot." ;;
-    off) as_root _set login_screen no; echo "Omarchy's own login screen shows from the next logout or reboot." ;;
+    on) as_root _set login_screen yes; echo "The omarchy-greeter login screen shows from the next reboot." ;;
+    off) as_root _set login_screen no; echo "Omarchy's own login screen shows from the next reboot." ;;
     toggle) if [[ $(cmd_login_screen) == "on" ]]; then cmd_login_screen off; else cmd_login_screen on; fi ;;
     *) die "usage: omarchy-greeter login-screen [on|off|toggle]" ;;
   esac

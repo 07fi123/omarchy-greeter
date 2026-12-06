@@ -38,7 +38,7 @@ It downloads the package, checks its signature against the project's release key
 
 (An AUR package will follow once AUR account registration reopens.)
 
-Installing adds **Setup > Login & Lock** to every account's Omarchy menu right away. Then log out once (or reboot). At your next login the package:
+Installing adds **Setup > Login & Lock** to every account's Omarchy menu right away. Then reboot once: greetd picks up the new login screen when it starts. At your next login the package:
 
 - publishes your look for the login screen;
 - switches you to the multi-user lock screen.
@@ -107,7 +107,7 @@ With **My Look** off, the login screen shows the default look for your account. 
 sudo pacman -R omarchy-greeter
 ```
 
-This puts back Omarchy's login screen and, for every account, Omarchy's lock screen. It also removes the menu entries and the update hook, and deletes the published looks in `/var/lib/omarchy-greeter`. Log out and back in afterwards so a running desktop switches to Omarchy's lock. If the login screen ever misbehaves, switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in, and run `sudo omarchy-greeter login-screen off` (Omarchy's own from the next start) or remove the package.
+This puts back Omarchy's login screen and, for every account, Omarchy's lock screen. It also removes the menu entries and the update hook, and deletes the published looks in `/var/lib/omarchy-greeter`. Log out and back in afterwards so a running desktop switches to Omarchy's lock. If the login screen ever misbehaves, switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in, and run `sudo omarchy-greeter login-screen off` and reboot (or remove the package).
 
 ## One password at boot
 
