@@ -2,7 +2,7 @@
 
 What changed in each release, for the people using it. Newest first.
 
-## Unreleased
+## 2.0.0 (2026-12-06)
 
 Omarchy 4.6 replaced SDDM with greetd and its own login screen for one
 account. This version moves to greetd, so it needs Omarchy 4.6 (for Omarchy
