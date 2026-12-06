@@ -31,8 +31,7 @@ equal "every account listed" "3" "$(sed -n 's/^rows=//p' <<<"$out")"
 equal "Tab reaches 3 accounts then 3 power buttons, and stays" "kept,kept,kept,kept,kept,kept" "$(sed -n 's/^tab=//p' <<<"$out")"
 equal "switching: a wrong password neither switches nor fades" "true sam false false" "$(sed -n 's/^wrong-switch=//p' <<<"$out")"
 equal "switching: right password, curtain first, then the switch" "edited:,chose,switch:sam curtain=true" "$(sed -n 's/^leaving=//p' <<<"$out")"
-equal "curtain stays down while away" "true" "$(sed -n 's/^away-curtain=//p' <<<"$out")"
-equal "curtain lifts on return, asking for the keyboard" "false edited:,chose,switch:sam,arrived" "$(sed -n 's/^back-curtain=//p' <<<"$out")"
+equal "curtain stays down while signing out" "true" "$(sed -n 's/^still-down=//p' <<<"$out")"
 equal "typing, submit, switch and power pass out" "edited:abcd,edited:,submit:abcd,switch:sam,power:suspend" "$(sed -n 's/^events=//p' <<<"$out")"
 
 # A layout that does not load: Omarchy's (here a stand-in that only needs

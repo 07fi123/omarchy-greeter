@@ -8,8 +8,9 @@ import qs.Commons as Commons
 // Windows, where the lock screen is where you sign back in. The shared form
 // (AccountForm.qml), every account bottom-left (choosing another one signs
 // this account out, with its password, and opens the login screen with that
-// one selected: one account is signed in at a time), the machine top-left, Sleep / Restart /
-// Shut down bottom-right, and the account's pre-blurred background.
+// one selected: one account is signed in at a time), the machine top-left,
+// Sleep / Restart / Shut down bottom-right, and the account's pre-blurred
+// background.
 //
 // It is loaded by the generated LockView.qml (see lib/patch-lock.py), which
 // takes whatever Omarchy's lock logic passes in and forwards what this file
@@ -42,17 +43,12 @@ Item {
 
   // ---- omarchy-greeter's additions -----------------------------------------
   property var currentUser: ({ name: "", realName: "" })
-  property var otherUsers: []
-  property var accounts: []            // [{ name, realName, signedIn }]
+  property var accounts: []            // [{ name, realName }]
   property string avatarPath: ""
   // Off on the black monitors, where the form is invisible but typing still
   // reaches the password field: nothing hidden may be clickable there.
   property bool extrasEnabled: true
-  // Whether this session is the one on screen (the lock logic follows logind).
-  property bool sessionActive: true
   signal switchUserRequested(string name)
-  // The picture is back after a switch: the session hands this screen the keyboard.
-  signal arrived()
   signal powerRequested(string action)      // suspend, reboot or poweroff
 
   property date now: new Date()
@@ -76,18 +72,14 @@ Item {
   readonly property var accountRows: {
     var rows = [], seen = {}
     var list = root.accounts && root.accounts.length ? root.accounts : []
-    if (!list.length && root.me) {
-      list = [{ name: root.me, realName: root.currentUser.realName || "", signedIn: true }]
-      for (var j = 0; j < (root.otherUsers || []).length; j++)
-        list.push({ name: root.otherUsers[j].name, realName: root.otherUsers[j].realName || "", signedIn: true })
-    }
+    if (!list.length && root.me) list = [{ name: root.me, realName: root.currentUser.realName || "" }]
     for (var i = 0; i < list.length; i++) {
       var a = list[i]
       if (!a || !a.name || seen[a.name]) continue
       seen[a.name] = true
       var mine = a.name === root.me
       rows.push({ name: a.name, label: a.realName || a.name, picture: mine && root.avatarPath ? "file://" + root.avatarPath : "",
-                  accent: mine ? "" : formStyle.alpha(formStyle.text, 0.55), signedIn: mine || !!a.signedIn })
+                  accent: mine ? "" : formStyle.alpha(formStyle.text, 0.55), signedIn: mine })
     }
     return rows
   }
@@ -119,8 +111,6 @@ Item {
   Window.onActiveFocusItemChanged: Qt.callLater(restorePasswordFocus)
   onInputEnabledChanged: if (inputEnabled) Qt.callLater(forcePasswordFocus)
   Component.onCompleted: {
-    // Locked while out of sight (the guard): come back through the curtain.
-    if (!sessionActive) curtain.opacity = 1
     syncPasswordText()
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -427,24 +417,11 @@ Item {
 
   // ---- switching user ------------------------------------------------------
   //
-  // Switching user signs this session out (once the password is confirmed),
-  // and greetd's login screen takes over the monitors. So it is made to look
-  // intended, like Windows' "Switching user":
-  //  - leaving, the screen fades to black with "Switching to <name>" and the
-  //    sign-out happens on plain black;
-  //  - arriving (a lock that came back to the front), it lifts only once
-  //    frames are flowing smoothly again, and the password field has the
-  //    keyboard.
-  // If the sign-out does not happen, the screen comes back after a while.
+  // Once the password is confirmed, the screen fades to black with
+  // "Switching to <name>" and the sign-out happens on plain black, so it
+  // looks intended (like Windows' "Switching user") rather than a crash, and
+  // greetd's login screen takes over the monitors from black.
   property string leavingLabel: ""
-  // Timing of a switch in the journal (omarchy-shell), to tune it by.
-  function note(text) { console.log("omarchy lock " + new Date().toISOString() + " " + text) }
-  readonly property string myLabel: {
-    for (var i = 0; i < root.accountRows.length; i++)
-      if (root.accountRows[i].name === root.me) return root.accountRows[i].label
-    return root.me
-  }
-  NumberAnimation { id: arrivingText; target: curtainText; property: "opacity"; to: 1; duration: 200 }
   readonly property bool curtainDown: curtain.opacity > 0
   function leaveFor(name) {
     if (leaving.running || curtain.opacity > 0) return
@@ -454,22 +431,6 @@ Item {
     root.leavingLabel = label
     leaving.target = name
     leaving.start()
-  }
-  onSessionActiveChanged: {
-    if (!sessionActive) {
-      leaving.stop()
-      lifting.stop()
-      notSwitched.stop()
-      curtain.opacity = 1
-      curtainText.opacity = 0
-      arrivingText.stop()
-      arrivalHold.stop()
-      arrival.active = false
-      root.leavingLabel = ""
-      root.note("curtain: away")
-    } else if (curtain.opacity > 0) {
-      arrival.begin()
-    }
   }
 
   SequentialAnimation {
@@ -481,7 +442,7 @@ Item {
     }
     PauseAnimation { duration: 280 }
     NumberAnimation { target: curtainText; property: "opacity"; to: 0; duration: 140 }
-    // One more frame of plain black before the switch.
+    // One more frame of plain black before signing out.
     PauseAnimation { duration: 60 }
     ScriptAction {
       script: {
@@ -491,40 +452,15 @@ Item {
     }
   }
   // Signing out closes this session's apps first, which can take a while;
-  // the screen comes back only if the session is still here well after.
+  // if this session is somehow still here well after, the lock comes back.
   Timer {
     id: notSwitched
     interval: 20000
-    onTriggered: if (root.sessionActive) lifting.start()
-  }
-
-  // Coming back, the monitors reset and re-sync before they show anything,
-  // and nothing in software says when they are done: Hyprland keeps drawing
-  // throughout, the monitors just do not show it yet. So the black (with
-  // "Welcome back") holds long enough to cover the resets, then lifts.
-  readonly property int arrivalHoldMs: 2500
-  QtObject {
-    id: arrival
-    property bool active: false
-    property real since: 0
-    function begin() {
-      arrival.since = Date.now()
-      arrival.active = true
-      arrivingText.start()
-      arrivalHold.restart()
-      root.note("curtain: back")
-    }
-    function done() {
-      if (!arrival.active) return
-      arrival.active = false
-      root.note("curtain: lifting after " + (Date.now() - arrival.since) + " ms")
+    onTriggered: {
+      root.leavingLabel = ""
+      root.cancelSwitch()
       lifting.start()
     }
-  }
-  Timer {
-    id: arrivalHold
-    interval: root.arrivalHoldMs
-    onTriggered: arrival.done()
   }
   NumberAnimation {
     id: lifting
@@ -533,10 +469,7 @@ Item {
     to: 0
     duration: 320
     easing.type: Easing.InOutQuad
-    onStarted: {
-      root.forcePasswordFocus()
-      root.arrived()
-    }
+    onStarted: root.forcePasswordFocus()
   }
 
   Rectangle {
@@ -553,7 +486,7 @@ Item {
       anchors.centerIn: parent
       opacity: 0
       visible: root.extrasEnabled
-      text: root.leavingLabel !== "" ? "Switching to " + root.leavingLabel + "\u2026" : "Welcome back, " + root.myLabel
+      text: "Switching to " + root.leavingLabel + "\u2026"
       textFormat: Text.PlainText
       color: formStyle.alpha(formStyle.bright, 0.85)
       font.family: formStyle.fontFamily

@@ -4,11 +4,11 @@ Omarchy's lock logic (Service.qml) gets small additions, by exact-text
 anchors:
   - the form shows only on the primary monitor (/etc/omarchy-greeter.conf),
     other monitors black but still passing typing through;
-  - who is signed in, and every account (for the account list);
+  - every account (for the account list);
   - switching user: after this account's password, signs out to the login
     screen (greetd runs one session at a time);
-  - unlocks when logind says so (loginctl unlock-session);
-  - a session out of sight never unlocks, blanks or holds the reader.
+  - Sleep, Restart and Shut down.
+Nothing else in Omarchy's lock logic changes, so its fixes keep arriving.
 
 The layout is not patched: it is replaced. Omarchy's LockView.qml is kept,
 untouched, as StockLockView.qml; our layout (GreeterLockView.qml and the
@@ -53,27 +53,6 @@ rep("Service.qml", '''    function isLocked(): string {
     function isLocked(): string {
 ''')
 
-# A lock out of sight (another console is in front) must not unlock (only a
-# deferred logind unlock may, once back in front), hold the fingerprint
-# reader or switch hardware off.
-rep("Service.qml", '''  function finishUnlock() {
-    if (!root.currentlyLocked()) return
-''', '''  function finishUnlock() {
-    if (!root.currentlyLocked()) return
-    if (!root.sessionActive) {
-      logEvent("unlock refused: session in the background")
-      return
-    }
-''')
-rep("Service.qml", '''  function runBlank() {
-''', '''  function runBlank() {
-    if (!root.sessionActive) return
-''')
-rep("Service.qml", '''  function startFingerprint() {
-    if (!lockRequested ''', '''  function startFingerprint() {
-    if (!root.sessionActive) return
-    if (!lockRequested ''')
-
 rep("Service.qml", '''  property string pendingPassword: ""
 ''', '''  property string pendingPassword: ""
 
@@ -100,36 +79,15 @@ rep("Service.qml", '''  property string pendingPassword: ""
   function isPrimaryOutput(screen) {
     return primaryOutput === "" || !primaryConnected || (!!screen && screen.name === primaryOutput)
   }
-  // Back in front while locked (switched to from another account): put the
-  // keyboard on the primary monitor's password field, so you can type at
-  // once. Hyprland is still restoring the monitors then, so a few tries.
-  signal refocusRequested()
-  property int refocusTries: 0
-  function refocusAfterSwitch() {
-    root.refocusTries = 0
-    refocusTimer.restart()
-    refocusTimer.triggered()
-  }
-  Timer {
-    id: refocusTimer
-    interval: 300
-    repeat: true
-    onTriggered: {
-      if (!root.lockRequested || !root.sessionActive || ++root.refocusTries > 5) { stop(); return }
-      root.focusPrimaryOutput()
-      root.refocusRequested()
-    }
-  }
-
   // Keyboard focus goes to the lock surface on the focused monitor.
   function focusPrimaryOutput() {
     if (primaryOutput === "" || !primaryConnected) return
     Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ monitor = "' + primaryOutput + '" })'])
   }
 
-  // Who is signed in here, and who else is signed in on this machine.
+  // Who is signed in here, and every account the login screen offers (for
+  // the account list): read when the lock comes up, then each minute.
   property var currentUserInfo: ({ name: root.userName, realName: "" })
-  property var otherUsers: []
   property var accounts: []
   property string avatarPath: ""
 
@@ -142,14 +100,13 @@ rep("Service.qml", '''  property string pendingPassword: ""
           var info = JSON.parse(text)
           if (info.me) root.currentUserInfo = info.me
           root.avatarPath = info.me && info.me.avatar ? info.me.avatar : ""
-          root.otherUsers = info.others || []
           root.accounts = info.accounts || []
         } catch (e) {}
       }
     }
   }
   Timer {
-    interval: 5000
+    interval: 60000
     repeat: true
     triggeredOnStart: true
     running: root.lockRequested
@@ -177,135 +134,6 @@ rep("Service.qml", '''  property string pendingPassword: ""
     Quickshell.execDetached(commands[action])
   }
 
-  // Session state from logind (omarchy-greeter-session-watch):
-  //  - a session that goes to the background unlocked locks itself, so a
-  //    session you are not looking at is always locked;
-  //  - logind "unlock" (loginctl unlock-session) unlocks, but only once the
-  //    session is in front, so the unlock is drawn live instead of leaving a
-  //    stale frame;
-  //  - logind "lock" (loginctl lock-session) locks.
-  property bool sessionActive: true
-  // A logind unlock waits for the session to come back to the front, for at
-  // most this long; omarchy-greeter-session-watch also keeps it across a
-  // shell restart (it re-announces a recent one at start).
-  readonly property int logindUnlockWindowMs: 15000
-  property real pendingLogindUnlockAt: 0
-  readonly property real shellStartedAt: Date.now()
-
-  function justStarted() { return Date.now() - root.shellStartedAt < root.logindUnlockWindowMs }
-
-  function forgetLogindUnlock() {
-    root.pendingLogindUnlockAt = 0
-    Quickshell.execDetached(["sh", "-c", 'rm -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/omarchy-greeter-unlock"'])
-  }
-
-  function logindUnlockPending() {
-    return root.pendingLogindUnlockAt > 0 && Date.now() - root.pendingLogindUnlockAt < root.logindUnlockWindowMs
-  }
-
-  function handleSessionEvent(event) {
-    if (event === "active") {
-      root.sessionActive = true
-      if (root.lockRequested) root.refocusAfterSwitch()
-      if (root.lockRequested && root.fingerprintConfigured) {
-        root.resumeFingerprint()
-        Qt.callLater(root.startFingerprint)
-      }
-      if (root.logindUnlockPending()) logindUnlockTimer.restart()
-    } else if (event === "inactive") {
-      root.sessionActive = false
-      // Nobody can use a reader for a hidden lock; free it for the session
-      // in front.
-      root.pauseFingerprint()
-      if (fingerprintPam.active) {
-        // abort() delivers no completion signal; close the attempt here.
-        fingerprintPam.abort()
-        root.settleFingerprintAttempt()
-      }
-      backgroundLockTimer.restart()
-    } else if (event === "lock") {
-      root.pendingLogindUnlockAt = 0
-      if (!root.currentlyLocked() && !root.lockRequested) {
-        root.logEvent("lock: logind")
-        root.beginLock()
-      }
-    } else if (event === "unlock") {
-      // Only for a lock that is up (or coming back right after a shell
-      // restart); an unlock sent while unlocked must not open a later lock.
-      if (!root.lockRequested && !root.currentlyLocked() && !root.justStarted()) {
-        root.forgetLogindUnlock()
-        return
-      }
-      root.pendingLogindUnlockAt = Date.now()
-      if (root.sessionActive) logindUnlockTimer.restart()
-    }
-  }
-
-  // A session out of sight is always locked. Checked every second rather
-  // than once, so a lock that fails to start is retried.
-  Timer {
-    id: backgroundLockTimer
-    interval: 1000
-    repeat: true
-    triggeredOnStart: true
-    running: false
-    onTriggered: {
-      if (root.sessionActive) { stop(); return }
-      if (root.currentlyLocked() || root.lockRequested) return
-      root.logEvent("lock: session went to the background")
-      root.beginLock()
-    }
-  }
-
-  // A short wait after coming to the front lets the compositor take the
-  // displays back before the lock goes away. Right after a shell restart the
-  // lock may still be coming back, so a pending unlock is held until it is.
-  Timer {
-    id: logindUnlockTimer
-    interval: 250
-    onTriggered: {
-      if (!root.logindUnlockPending() || !root.sessionActive) return
-      if (!root.lockRequested && !root.currentlyLocked()) {
-        if (root.justStarted()) restart()
-        return
-      }
-      // Used up: a later shell restart must not replay it.
-      root.forgetLogindUnlock()
-      root.logEvent("logind-unlock")
-      root.finishUnlock()
-    }
-  }
-
-  // Tell logind whether this session is locked (LockedHint), for any tool
-  // that asks it.
-  readonly property bool lockedForHint: root.lockRequested || root.currentlyLocked()
-  onLockedForHintChanged: Quickshell.execDetached(["busctl", "--system", "call", "org.freedesktop.login1",
-    "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetLockedHint", "b", root.lockedForHint ? "true" : "false"])
-  // A password unlock clears any logind unlock still waiting, and so does a
-  // new lock (except the lock coming back after a shell restart, which the
-  // replayed unlock is for). A Connections, not an onLockRequestedChanged
-  // handler: Omarchy's lock has its own, and one object may only have one.
-  Connections {
-    target: root
-    function onLockRequestedChanged() {
-      if (!root.lockRequested || !root.justStarted()) root.forgetLogindUnlock()
-    }
-  }
-
-  Process {
-    id: sessionWatch
-    command: ["omarchy-greeter-session-watch"]
-    running: true
-    stdout: SplitParser {
-      onRead: function(line) { root.handleSessionEvent(String(line).trim()) }
-    }
-    onExited: sessionWatchRestart.restart()
-  }
-  Timer {
-    id: sessionWatchRestart
-    interval: 1000
-    onTriggered: sessionWatch.running = true
-  }
 ''')
 
 rep("Service.qml", '''    pendingSessionLockTimer.stop()
@@ -331,17 +159,10 @@ rep("Service.qml", '''      color: Commons.Color.background
         opacity: root.isPrimaryOutput(lockSurface.screen) ? 1 : 0
         extrasEnabled: root.isPrimaryOutput(lockSurface.screen)
         currentUser: root.currentUserInfo
-        otherUsers: root.otherUsers
         accounts: root.accounts
         avatarPath: root.avatarPath
-        sessionActive: root.sessionActive
         onSwitchUserRequested: function(name) { root.switchUser(name) }
         onPowerRequested: function(action) { root.requestPower(action) }
-        onArrived: function() { if (root.isPrimaryOutput(lockSurface.screen)) root.refocusAfterSwitch() }
-        Connections {
-          target: root
-          function onRefocusRequested() { if (root.isPrimaryOutput(lockSurface.screen)) lockView.forcePasswordFocus() }
-        }
 ''')
 rep("Service.qml", '''        loadBackground: root.locked
 ''', '''        loadBackground: root.locked && root.isPrimaryOutput(lockSurface.screen)
@@ -351,7 +172,6 @@ rep("Service.qml", '''        loadBackground: root.locked
 rep("Service.qml", '''      inputEnabled: false
 ''', '''      inputEnabled: false
       currentUser: root.currentUserInfo
-      otherUsers: root.otherUsers
       accounts: root.accounts
       avatarPath: root.avatarPath
 ''')
@@ -386,11 +206,9 @@ for line in stock_view.splitlines():
 if not any(n == "passwordText" for _, n, _ in props) or not any(n == "submitPassword" for n, _ in signals):
     raise SystemExit("LockView.qml: its interface no longer looks like a lock layout")
 
-OURS_PROPS = [("var", "currentUser", "({})"), ("var", "otherUsers", "[]"), ("var", "accounts", "[]"),
-              ("string", "avatarPath", '""'), ("bool", "extrasEnabled", "true"),
-              ("bool", "sessionActive", "true")]
-OURS_SIGNALS = [("switchUserRequested", "(string name)"), ("powerRequested", "(string action)"),
-                ("arrived", "()")]
+OURS_PROPS = [("var", "currentUser", "({})"), ("var", "accounts", "[]"),
+              ("string", "avatarPath", '""'), ("bool", "extrasEnabled", "true")]
+OURS_SIGNALS = [("switchUserRequested", "(string name)"), ("powerRequested", "(string action)")]
 known = {n for _, n, _ in props}
 props += [p for p in OURS_PROPS if p[1] not in known]
 known_signals = {n for n, _ in signals}

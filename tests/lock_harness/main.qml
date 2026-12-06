@@ -20,14 +20,13 @@ Window {
     inputEnabled: true
     loadBackground: true
     currentUser: ({ name: "alex", realName: "Alex Rivera" })
-    accounts: [{ name: "alex", realName: "Alex Rivera", signedIn: true },
-               { name: "sam", realName: "Sam Chen", signedIn: true },
-               { name: "kim", realName: "", signedIn: false }]
+    accounts: [{ name: "alex", realName: "Alex Rivera" },
+               { name: "sam", realName: "Sam Chen" },
+               { name: "kim", realName: "" }]
     onPasswordTextEdited: function(password) { win.note("edited:" + password); view.passwordText = password }
     onSubmitPassword: function(password) { win.note("submit:" + password) }
     onSwitchUserRequested: function(name) { win.note("switch:" + name) }
     onPowerRequested: function(action) { win.note("power:" + action) }
-    onArrived: win.note("arrived")
   }
 
   Timer {
@@ -104,19 +103,16 @@ Window {
     onTriggered: {
       var l = view.layout
       console.warn("harness: leaving=" + win.events.join(",") + " curtain=" + l.curtainDown)
-      // The other session takes the screen, then this one comes back.
-      view.sessionActive = false
-      console.warn("harness: away-curtain=" + l.curtainDown)
-      view.sessionActive = true
+      // Signing out takes the session away; until then the curtain stays.
       backStep.start()
     }
   }
   Timer {
     id: backStep
-    interval: 4800
+    interval: 2000
     onTriggered: {
       var l = view.layout
-      console.warn("harness: back-curtain=" + l.curtainDown + " " + win.events.join(","))
+      console.warn("harness: still-down=" + l.curtainDown)
       win.finish(l)
     }
   }

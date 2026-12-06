@@ -49,9 +49,11 @@ class PatchLock(unittest.TestCase):
                 service = (work / "Service.qml").read_text()
                 shim = (work / "LockView.qml").read_text()
                 self.assertIn(MARK, service)
-                for needed in ("handleSessionEvent", "forgetLogindUnlock", "omarchy-greeter-session-watch",
-                               "accounts: root.accounts"):
+                for needed in ("omarchy-greeter-sign-out", "isPrimaryOutput", "accounts: root.accounts"):
                     self.assertIn(needed, service)
+                # Gone with the second session (greetd runs one at a time).
+                for gone in ("sessionActive", "session-watch", "LockedHint", "refocus"):
+                    self.assertNotIn(gone, service)
                 # Handlers qmllint does not flag but QML refuses: one of each per object.
                 # (Omarchy 4.6 added its own onLockRequestedChanged, which ours then repeated.)
                 handlers = re.findall(r"(?m)^  (on\w+)\s*:", service)
