@@ -64,7 +64,7 @@ shoot_login() {  # shoot_login <account> <file>
   WAYLAND_DISPLAY=wayland-1 OMARCHY_GREETER_DEMO="alex:Alex Rivera,sam:Sam Chen,jordan:Jordan Park" \
     OMARCHY_GREETER_DEMO_HOST=omarchy OMARCHY_GREETER_VIEW="$work/looks" OMARCHY_GREETER_STATE="$work/state" \
     OMARCHY_GREETER_CONF_FILE=/dev/null QML_XHR_ALLOW_FILE_READ=1 \
-    timeout 10 quickshell --path "$work/greeter/shell.qml" > "$work/greeter-$1.log" 2>&1 &
+    timeout 20 quickshell --path "$work/greeter/shell.qml" > "$work/greeter-$1.log" 2>&1 &
   local qs=$! waited
   # Only a drawn form is captured (the login screen logs this in demo mode),
   # never a black or half-built frame.
