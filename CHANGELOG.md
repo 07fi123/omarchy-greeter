@@ -2,6 +2,14 @@
 
 What changed in each release, for the people using it. Newest first.
 
+## Unreleased
+
+- **Login Screen in the menu.** Setup > Login & Lock > Login Screen switches
+  between this login screen and Omarchy's own (from the next reboot), and
+  Login Screen and Video Login now say what changed in a notification.
+- The README has a short clip of picking accounts, and covers what 2.0.x
+  added.
+
 ## 2.0.2 (2026-12-06)
 
 - **A login screen that freezes is replaced.** If Hyprland stops answering

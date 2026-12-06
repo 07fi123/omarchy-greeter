@@ -153,8 +153,10 @@ cmd_boot_pass() {
 cmd_login_screen() {
   case ${1:-} in
     "") [[ $(conf_get login_screen) == "no" ]] && echo off || echo on ;;
-    on) as_root _set login_screen yes; echo "The omarchy-greeter login screen shows from the next reboot." ;;
-    off) as_root _set login_screen no; echo "Omarchy's own login screen shows from the next reboot." ;;
+    on) as_root _set login_screen yes; echo "The omarchy-greeter login screen shows from the next reboot."
+        notify "Login screen" "The multi-user login screen shows from the next reboot." ;;
+    off) as_root _set login_screen no; echo "Omarchy's own login screen shows from the next reboot."
+         notify "Login screen" "Omarchy's own login screen shows from the next reboot." ;;
     toggle) if [[ $(cmd_login_screen) == "on" ]]; then cmd_login_screen off; else cmd_login_screen on; fi ;;
     *) die "usage: omarchy-greeter login-screen [on|off|toggle]" ;;
   esac
@@ -163,8 +165,10 @@ cmd_login_screen() {
 cmd_video() {
   case ${1:-} in
     "") [[ $(conf_get video) == "yes" ]] && echo on || echo off ;;
-    on) as_root _video yes; echo "Video backgrounds are allowed on the login screen." ;;
-    off) as_root _video no; echo "The login screen shows a still of video backgrounds." ;;
+    on) as_root _video yes; echo "Video backgrounds are allowed on the login screen."
+        notify "Login screen" "Video backgrounds play." ;;
+    off) as_root _video no; echo "The login screen shows a still of video backgrounds."
+         notify "Login screen" "Video backgrounds show as a still." ;;
     toggle) if [[ $(cmd_video) == "on" ]]; then cmd_video off; else cmd_video on; fi ;;
     *) die "usage: omarchy-greeter video [on|off|toggle]" ;;
   esac

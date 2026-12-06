@@ -104,11 +104,10 @@ shoot_switching() {  # shoot_switching <file>
   press() { local args=(-k Shift_L) key; for key; do args+=(-k "$key"); done; WAYLAND_DISPLAY=wayland-1 wtype "${args[@]}"; }
   # Raw frames as fast as grim gives them, straight into ffmpeg with their
   # wall-clock times (nothing piles up on disk), keys pressed along the way.
-  mkfifo "$work/frames.pipe"
-  ffmpeg -loglevel error -y -f image2pipe -use_wallclock_as_timestamps 1 -i "$work/frames.pipe" \
-    -c:v libx264 -crf 16 -pix_fmt yuv420p "$work/clip.mp4" &
-  local ff=$! t0 now n=0 pressed=0
-  exec 3> "$work/frames.pipe"
+  local ff t0 now n=0 pressed=0
+  exec 3> >(exec ffmpeg -loglevel error -y -f image2pipe -use_wallclock_as_timestamps 1 -i - \
+    -c:v libx264 -crf 16 -pix_fmt yuv420p "$work/clip.mp4")
+  ff=$!
   t0=$(date +%s%N)
   while :; do
     now=$(( ($(date +%s%N) - t0) / 1000000 ))
@@ -124,7 +123,7 @@ shoot_switching() {  # shoot_switching <file>
   kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null || true
   rm -f "$work/looks/alex/switch-to"
   ffmpeg -loglevel error -y -i "$work/clip.mp4" \
-    -vf "fps=15,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+    -vf "fps=15,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
     -loop 0 "$out/$1"
   echo "  $out/$1 ($n frames in 7.5 s)"
 }
