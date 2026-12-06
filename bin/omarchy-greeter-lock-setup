@@ -214,7 +214,7 @@ fi
 # to reload the lock, not the whole desktop.
 for file in "$work"/*; do
   [[ $(basename "$file") == manifest.json ]] && continue
-  cp -rf "$file" "$DIR/"
+  cp -Rf "$file" "$DIR/"
 done
 printf '%s\n' "$current" > "$STAMP"
 rm -f "$FAILED"
