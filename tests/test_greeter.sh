@@ -49,4 +49,8 @@ equal "not installed: Omarchy's" "omarchy-own brandon" "$(run works)"
 : > "$share/greeter.lua"
 equal "no XDG_RUNTIME_DIR: Omarchy's" "omarchy-own brandon" "$(echo works > "$TMP/mode"; env -u XDG_RUNTIME_DIR PATH="$fake:$PATH" OMARCHY_GREETER_HYPRLAND=hypr OMARCHY_GREETER_UP_WAIT=1 "$REPO/lib/greeter" "$TMP/own" brandon 2>/dev/null)"
 check_not "and nothing made in /tmp" test -e "/tmp/omarchy-greeter-$(id -u)"
+rm -f "$state/failures"
+: > "$state/handover"
+equal "Ctrl+Alt+Backspace: Omarchy's, once" "omarchy-own brandon" "$(run works)"
+equal "and ours again after" "" "$(run works)"
 finish

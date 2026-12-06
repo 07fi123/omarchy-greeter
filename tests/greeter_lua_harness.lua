@@ -40,6 +40,7 @@ hl = {
     table.insert(timers, cb)
   end,
   exec_cmd = function(cmd) table.insert(calls, "exec " .. cmd) end,
+  bind = function(keys, d) table.insert(calls, "bind " .. keys .. " " .. tostring(d)) end,
   get_config = function() return nil end,
   get_monitors = function() return {} end,
   get_active_monitor = function() return nil end,
@@ -47,6 +48,7 @@ hl = {
   dsp = {
     focus = function() return nil end,
     dpms = function(t) return "dpms " .. t.action end,
+    exec_cmd = function(cmd) return "exec " .. cmd end,
   },
 }
 local chunk = assert(loadfile(repo .. "/share/greeter.lua"))

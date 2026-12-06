@@ -402,6 +402,13 @@ Item {
 
     PowerButton {
       st: formStyle
+      visible: root.shell.layoutNames.length > 1
+      glyph: "\u{f030c}"
+      label: root.shell.layoutLabel
+      onClicked: { root.shell.nextLayout(); root.pw.focusInput() }
+    }
+    PowerButton {
+      st: formStyle
       glyph: "\u{f04b2}"
       label: "Sleep"
       onClicked: root.shell.power("suspend")

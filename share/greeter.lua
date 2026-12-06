@@ -51,6 +51,14 @@ try("splash hold", function()
   end
 end)
 
+-- Ctrl+Alt+Backspace: Omarchy's own login screen, for one run. A Hyprland
+-- binding, so it works even when our login screen is up but stuck (lib/greeter
+-- reads the mark at its next start).
+try("hand-over key", function()
+  hl.bind("CTRL + ALT + BACKSPACE", hl.dsp.exec_cmd(
+    ": > " .. state .. "/handover; hyprctl dispatch 'hl.dsp.exit()'"))
+end)
+
 local function read_setting(key)
   local file = io.open("/etc/omarchy-greeter.conf", "r")
   if not file then return "" end

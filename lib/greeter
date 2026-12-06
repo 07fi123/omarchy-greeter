@@ -14,7 +14,8 @@
 #    as after a Hyprland update that changes the config API): that run is
 #    ended and counts as three;
 #  - its state folder cannot be written, so failures could not be counted;
-#  - there is no XDG_RUNTIME_DIR (no proper login session for it).
+#  - there is no XDG_RUNTIME_DIR (no proper login session for it);
+#  - Ctrl+Alt+Backspace was pressed on it (once, until the next start).
 # Not `set -u`: a missing variable must never stop the fallback.
 set -o pipefail
 
@@ -49,13 +50,18 @@ if [[ -r $FAILS ]]; then
   done < "$FAILS"
 fi
 (( recent >= 3 )) && own "it failed $recent times in two minutes" "$@"
+# Ctrl+Alt+Backspace on our login screen (greeter.lua): Omarchy's, this once.
+if [[ -e $STATE/handover ]]; then
+  rm -f "$STATE/handover"
+  own "Ctrl+Alt+Backspace asked for it" "$@"
+fi
 [[ -d $STATE && -w $STATE ]] || own "its state folder $STATE cannot be written" "$@"
 # Hyprland needs it, and caches for the screen that takes passwords belong
 # nowhere else.
 [[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR ]] || own "there is no runtime folder of its own" "$@"
 [[ -r $SHARE/greeter/shell.qml && -r $SHARE/greeter.lua ]] || own "it is not installed" "$@"
 if ! command -v quickshell >/dev/null || ! command -v "$HYPRLAND" >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
-rm -f "$STATE/launched" "$STATE/up"
+rm -f "$STATE/launched" "$STATE/up" "$STATE/handover"
 stamp 1 || own "it cannot count its failures" "$@"
 
 # The keyboard the password is typed with: Omarchy's helper, as its own login

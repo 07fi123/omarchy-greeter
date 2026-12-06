@@ -19,6 +19,10 @@ account. This version moves to greetd, so it needs Omarchy 4.6 (for Omarchy
   show up within 25 seconds, or greetd keeps restarting, Omarchy's own login
   screen comes up instead. `omarchy-greeter login-screen off` switches to
   Omarchy's for good; Omarchy's `/etc/greetd/config.toml` is never edited.
+  If the screen shows up but will not let you in, Ctrl+Alt+Backspace brings
+  up Omarchy's login screen for that one sign-in.
+- **Keyboard layouts:** with more than one console layout, a layout button
+  beside the power buttons switches the one the password is typed in.
 - **One password at boot now signs you straight in.** After the disk
   password, the one account it is on for goes straight to its desktop
   (greetd's automatic sign-in), once per boot, with the same checks that the

@@ -22,6 +22,7 @@ check_not "too small refused" grep -q 'monitor tiny' <<<"$out"
 check_not "absurd scale refused" grep -q 'monitor huge' <<<"$out"
 check_not "odd name refused" grep -q 'bad;name' <<<"$out"
 check "primary focus wired up" grep -qx 'on monitor.added' <<<"$out"
+check "Ctrl+Alt+Backspace hands over" grep -q "^bind CTRL + ALT + BACKSPACE exec : > .*/handover; hyprctl dispatch" <<<"$out"
 check_not "no Lua errors" grep -q 'skipped' <<<"$out"
 check "starts our login screen" grep -q '^exec quickshell --path /usr/share/omarchy-greeter/greeter/shell.qml' <<<"$out"
 

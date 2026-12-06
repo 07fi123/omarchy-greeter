@@ -180,10 +180,13 @@ ShellRoot {
   }
 
   // Up: lib/greeter's watchdog ends a run whose login screen never appears.
-  // Not with nothing to show: that run should end and count as a failure.
+  // Only once a monitor with the form has its window on screen, and not with
+  // nothing to show (that run should end and count as a failure).
+  property bool shown: false
+  onShownChanged: if (shown && demo) console.log("omarchy-greeter: form on screen")
   Timer {
     interval: 300
-    running: !greeter.demo && greeter.users.length > 0
+    running: !greeter.demo && greeter.shown && greeter.users.length > 0
     onTriggered: markUp.running = true
   }
   Process {
@@ -284,6 +287,30 @@ ShellRoot {
     onTriggered: greeter.launch()
   }
 
+  // ---- keyboard layouts ------------------------------------------------------
+
+  // The layouts lib/greeter took from Omarchy's helper (the console's), as
+  // Omarchy's own login screen offers them: the first is active at start, and
+  // the layout button (shown with more than one) steps through them.
+  readonly property var layoutNames: (Quickshell.env("OMARCHY_SPLASH_XKBLAYOUT") || "us").split(",")
+  readonly property var layoutVariants: (Quickshell.env("OMARCHY_SPLASH_XKBVARIANT") || "").split(",")
+  property int layoutIndex: 0
+  readonly property string layoutLabel: {
+    var name = layoutNames[layoutIndex] || "us"
+    var shared = layoutNames.filter(function(n) { return n === name }).length > 1
+    var variant = layoutVariants[layoutIndex] || ""
+    return (shared && variant ? name + " " + variant : name).toUpperCase()
+  }
+  function nextLayout() {
+    if (layoutNames.length < 2) return
+    layoutIndex = (layoutIndex + 1) % layoutNames.length
+    if (demo) return
+    // A hyprctl command, not a dispatcher; the latest wins once one ends.
+    switchLayout.command = ["hyprctl", "switchxkblayout", "all", String(layoutIndex)]
+    switchLayout.running = true
+  }
+  Process { id: switchLayout }
+
   // ---- power -----------------------------------------------------------------
 
   function power(action) {
@@ -309,6 +336,11 @@ ShellRoot {
       WlrLayershell.namespace: "omarchy-splash"
       WlrLayershell.keyboardFocus: greeter.showsUi(modelData.name) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
       color: "#000000"
+
+      // On screen at last: what lib/greeter's watchdog waits for.
+      function checkShown() { if (backingWindowVisible && greeter.showsUi(modelData.name)) greeter.shown = true }
+      onBackingWindowVisibleChanged: checkShown()
+      Component.onCompleted: checkShown()
 
       LoginScreen {
         anchors.fill: parent
