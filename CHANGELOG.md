@@ -2,7 +2,7 @@
 
 What changed in each release, for the people using it. Newest first.
 
-## Unreleased
+## 2.0.1 (2026-12-06)
 
 - **Fixed:** `omarchy-greeter user list` and `user admin` could, rarely,
   report an admin account as not an admin.
