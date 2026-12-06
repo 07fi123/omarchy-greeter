@@ -2,7 +2,7 @@
 
 What changed in each release, for the people using it. Newest first.
 
-## Unreleased
+## 2.0.2 (2026-12-06)
 
 - **A login screen that freezes is replaced.** If Hyprland stops answering
   after the login screen is up, it is ended within about half a minute and
