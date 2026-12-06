@@ -347,7 +347,14 @@ Item {
   }
   Connections {
     target: root.pw.input
-    function onTextChanged() { if (root.pw.text.length > 0) root.loginFailed = false }
+    function onTextChanged() {
+      if (root.pw.text.length > 0) {
+        root.loginFailed = false
+        // Typing counts as choosing this account (a late switch request
+        // must not wipe what is being typed).
+        root.shell.picked = true
+      }
+    }
   }
 
   // ---- accounts, bottom-left -----------------------------------------------

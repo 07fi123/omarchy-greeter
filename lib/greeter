@@ -13,7 +13,8 @@
 #  - it did not show up within 25 seconds (Hyprland up but no login screen,
 #    as after a Hyprland update that changes the config API): that run is
 #    ended and counts as three;
-#  - its state folder cannot be written, so failures could not be counted.
+#  - its state folder cannot be written, so failures could not be counted;
+#  - there is no XDG_RUNTIME_DIR (no proper login session for it).
 # Not `set -u`: a missing variable must never stop the fallback.
 set -o pipefail
 
@@ -43,11 +44,15 @@ now=$(date +%s)
 recent=0
 if [[ -r $FAILS ]]; then
   while read -r t; do
-    [[ $t =~ ^[0-9]+$ ]] && (( now - t < 120 )) && recent=$((recent + 1))
+    # Only past failures (a clock set back would make old ones look recent).
+    [[ $t =~ ^[0-9]+$ ]] && (( now - t >= 0 && now - t < 120 )) && recent=$((recent + 1))
   done < "$FAILS"
 fi
 (( recent >= 3 )) && own "it failed $recent times in two minutes" "$@"
 [[ -d $STATE && -w $STATE ]] || own "its state folder $STATE cannot be written" "$@"
+# Hyprland needs it, and caches for the screen that takes passwords belong
+# nowhere else.
+[[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR ]] || own "there is no runtime folder of its own" "$@"
 [[ -r $SHARE/greeter/shell.qml && -r $SHARE/greeter.lua ]] || own "it is not installed" "$@"
 if ! command -v quickshell >/dev/null || ! command -v "$HYPRLAND" >/dev/null; then own "Quickshell or Hyprland is missing" "$@"; fi
 rm -f "$STATE/launched" "$STATE/up"
@@ -64,9 +69,7 @@ if [[ -x $SPLASH/layouts ]]; then
 fi
 
 # The greeter user has no home of its own to keep caches and state in.
-runtime=${XDG_RUNTIME_DIR:-/tmp/omarchy-greeter-$(id -u)}
-install -d -m 700 "$runtime" 2>/dev/null
-export XDG_CACHE_HOME=$runtime/cache XDG_STATE_HOME=$runtime/state XDG_DATA_HOME=$runtime/data
+export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
 export OMARCHY_GREETER_SHARE=$SHARE OMARCHY_GREETER_STATE=$STATE
 # The login screen reads the published looks with XMLHttpRequest.
 export QML_XHR_ALLOW_FILE_READ=1
@@ -79,6 +82,8 @@ export QML_XHR_ALLOW_FILE_READ=1
 # monitors (aquamarine), and writing that dump only slows the handoff.
 systemd-cat --identifier=omarchy-greeter prlimit --core=1 "$HYPRLAND" --config "$SHARE/greeter.lua" &
 pid=$!
+# Stopped by greetd (or systemd): never leave Hyprland holding the displays.
+trap 'kill "$pid" 2>/dev/null; exit 0' TERM HUP INT
 
 # The login screen writes up once its windows are there.
 for (( waited = 0; waited < UP_WAIT * 4; waited++ )); do

@@ -2,10 +2,11 @@
 # omarchy-greeter.install: upgrading from SDDM takes our boot-pass lines out
 # of a copy of SDDM's PAM file, and nothing else. Stand-in systemctl.
 source "$(dirname "$0")/lib.sh"
+# Paths set before sourcing, so nothing in it ever points at the real system.
+export OMARCHY_GREETER_SDDM_PAM=$TMP/sddm
 # shellcheck source=omarchy-greeter.install
 source "$REPO/omarchy-greeter.install"
 systemctl() { echo "systemctl $*" >> "$TMP/calls"; }
-SDDM_PAM=$TMP/sddm
 OLD_FILES=("$TMP/old-selected")
 touch "$TMP/old-selected"
 cat > "$SDDM_PAM" <<'PAM'

@@ -1,13 +1,13 @@
 import QtQuick
 import QtQuick.Effects
 
-// Round avatar: the user's published picture, their SDDM face icon, or their
+// Round avatar: the user's published picture, a face icon if given, or their
 // initials on the accent color.
 Item {
   id: avatar
 
   property string picture: ""     // file url to try first
-  property string faceIcon: ""    // SDDM's model.icon
+  property string faceIcon: ""    // an icon file (unused on greetd)
   property string label: ""       // real name or username, for initials
   property color accent: "#7aa2f7"
   property color ink: "#1a1b26"

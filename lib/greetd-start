@@ -31,19 +31,31 @@ args=("$@")
 # How greetd.service would start without our drop-in: the last ExecStart
 # from any other part of the unit (Omarchy could add a wrapper of its own).
 # Plain greetd unless something else sets one.
-stock_exec=$("$SYSTEMCTL" cat greetd.service 2>/dev/null | awk '
-  /^# \// { file = $2 }
-  /^[[:space:]]*ExecStart=/ && file !~ /50-omarchy-greeter\.conf$/ { v = $0; sub(/^[[:space:]]*ExecStart=/, "", v); last = v }
+# `systemctl cat` heads each file with exactly "# /path/to/file"; nothing
+# else counts as a header (our drop-in's own comments must not).
+stock_exec=$(timeout 5 "$SYSTEMCTL" cat greetd.service 2>/dev/null | awk '
+  NF == 2 && $1 == "#" && $2 ~ /^\/.*\.(service|conf)$/ { file = $2; next }
+  /^[[:space:]]*ExecStart=/ && file !~ /\/greetd\.service\.d\/50-omarchy-greeter\.conf$/ { v = $0; sub(/^[[:space:]]*ExecStart=/, "", v); last = v }
   END { print last }')
-[[ $stock_exec =~ ^(/usr/bin/)?greetd$ ]] && stock_exec=""
+# Plain greetd, ours (never run ourselves again), or a command line we
+# cannot run exactly as systemd would (prefixes, quotes, specifiers,
+# variables): plain greetd.
+if [[ $stock_exec =~ ^(/usr/bin/)?greetd$ || $stock_exec == *omarchy-greeter* || ! $stock_exec =~ ^/[A-Za-z0-9_./\ =-]+$ ]]; then
+  stock_exec=""
+fi
 
 stock() {
   echo "greetd-start: $1; starting Omarchy's own login screen" >&2
   # No copy left behind to say ours is running (omarchy-greeter status).
   rm -f "$OUT"
   if [[ -n $stock_exec ]]; then
-    # shellcheck disable=SC2086  # a unit's command line, split as systemd would for a simple one
+    # If it cannot run, plain greetd below rather than nothing at all.
+    shopt -s execfail
+    set -f
+    # shellcheck disable=SC2086  # a plain command line (checked above), split as systemd would
     exec $stock_exec "${args[@]}"
+    set +f
+    echo "greetd-start: could not run $stock_exec; plain greetd" >&2
   fi
   exec "$GREETD" "${args[@]}"
 }
@@ -90,7 +102,8 @@ now=$(date +%s)
 recent=0
 if [[ -r $STARTS ]]; then
   while read -r t; do
-    [[ $t =~ ^[0-9]+$ ]] && (( now - t < 60 )) && recent=$((recent + 1))
+    # Only past starts (a clock set back would make old ones look recent).
+    [[ $t =~ ^[0-9]+$ ]] && (( now - t >= 0 && now - t < 60 )) && recent=$((recent + 1))
   done < "$STARTS"
 fi
 { [[ -r $STARTS ]] && tail -n 5 "$STARTS"; echo "$now"; } > "$STARTS.tmp" 2>/dev/null && mv -f "$STARTS.tmp" "$STARTS"

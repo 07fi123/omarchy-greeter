@@ -159,7 +159,7 @@ ShellRoot {
     // comes up instead of an empty form.
     if (users.length === 0 && !demo) {
       console.warn("omarchy-greeter: no accounts to show")
-      Qt.quit()
+      quitSoon.start()
       return
     }
     if (!select(requestedUser()) && !select(String(lastUserFile.text() || "").trim()) && users.length > 0)
@@ -172,10 +172,18 @@ ShellRoot {
     onTriggered: { var name = greeter.requestedUser(); if (name && !greeter.picked) greeter.select(name) }
   }
 
+  // From the event loop: a quit while the shell is still loading is lost.
+  Timer {
+    id: quitSoon
+    interval: 0
+    onTriggered: Qt.quit()
+  }
+
   // Up: lib/greeter's watchdog ends a run whose login screen never appears.
+  // Not with nothing to show: that run should end and count as a failure.
   Timer {
     interval: 300
-    running: !greeter.demo
+    running: !greeter.demo && greeter.users.length > 0
     onTriggered: markUp.running = true
   }
   Process {
@@ -203,15 +211,18 @@ ShellRoot {
   function refuse() {
     pending = ""
     authenticating = false
+    launching = false
+    launchAnyway.stop()
     authTimeout.stop()
     loginFailed()
   }
 
   // Never stuck on "checking": greetd or PAM that stop answering free the
-  // form again after half a minute.
+  // form again after a minute and a half (longer than a fingerprint reader
+  // or a network account takes).
   Timer {
     id: authTimeout
-    interval: 30000
+    interval: 90000
     onTriggered: {
       console.warn("omarchy-greeter: no answer from greetd; trying again is possible")
       Greetd.cancelSession()
@@ -241,12 +252,14 @@ ShellRoot {
       rememberUser.command = ["sh", "-c", 'printf "%s\\n" "$1" > "$2/last-user.tmp" && mv -f "$2/last-user.tmp" "$2/last-user"; : > "$2/launched"',
                               "sh", greeter.pendingUser, greeter.stateDir]
       rememberUser.running = true
+      launchAnyway.restart()
     }
 
     function onAuthFailure(message) { greeter.refuse() }
 
     function onError(error) {
       console.warn("greetd:", error)
+      if (!greeter.authenticating) return
       Greetd.cancelSession()
       greeter.refuse()
     }
@@ -263,7 +276,6 @@ ShellRoot {
   }
   Process {
     id: rememberUser
-    onRunningChanged: if (running) launchAnyway.restart()
     onExited: greeter.launch()
   }
   Timer {

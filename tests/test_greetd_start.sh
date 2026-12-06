@@ -10,15 +10,30 @@ printf '#!/bin/bash\ncat %q 2>/dev/null\n' "$TMP/boot-user" > "$lib/boot-pass-ch
 printf '#!/bin/bash\necho "greetd $*"\n' > "$TMP/greetd"
 # systemctl cat greetd.service, as $TMP/unit says.
 printf '#!/bin/bash\ncat %q 2>/dev/null\n' "$TMP/unit" > "$TMP/systemctl"
-cat > "$TMP/unit" <<'U'
+# What `systemctl cat` prints here: greetd's unit, a commented Omarchy
+# drop-in, and our real drop-in file (its comments included).
+unit() {
+  cat <<'U'
 # /usr/lib/systemd/system/greetd.service
+[Unit]
+Description=Greeter daemon
+# /etc/ comments like this one are not file headers
+
 [Service]
+Type=simple
 ExecStart=greetd
-# /usr/lib/systemd/system/greetd.service.d/50-omarchy-greeter.conf
+Restart=always
+
+# /etc/systemd/system/greetd.service.d/10-omarchy-wait-drm.conf
 [Service]
-ExecStart=
-ExecStart=/usr/lib/omarchy-greeter/greetd-start
+# Wait for the real DRM driver to replace simpledrm before greetd starts.
+ExecStartPre=-/usr/bin/omarchy-system-wait-drm
+
+# /usr/lib/systemd/system/greetd.service.d/50-omarchy-greeter.conf
 U
+  cat "$REPO/systemd/system/greetd.service.d/50-omarchy-greeter.conf"
+}
+unit > "$TMP/unit"
 chmod +x "$lib"/* "$TMP/greetd" "$TMP/systemctl"
 stock() {
   cat > "$TMP/config.toml" <<T
@@ -78,12 +93,25 @@ rm -f "$run/starts"
 again >/dev/null; again >/dev/null; again >/dev/null
 equal "a fourth start within a minute is Omarchy's" "greetd " "$(again)"
 equal "a start after that minute is ours again" "greetd --config $out" "$(printf '%s\n' 1 2 3 > "$run/starts"; again)"
+equal "starts in the future (clock set back) do not count" "greetd --config $out" "$(printf '%s\n' 9999999999 9999999999 9999999999 > "$run/starts"; again)"
+
+# Our own drop-in, comments and all, is never taken for Omarchy's command.
+equal "with the real drop-in: ours" "greetd --config $out" "$(start)"
+echo 'login_screen=no' > "$TMP/conf"
+equal "turned off with the real drop-in: plain greetd, not ourselves" "greetd " "$(start)"
+: > "$TMP/conf"
 
 # Another part of greetd.service setting its own command: that one runs.
-printf '# /etc/systemd/system/greetd.service.d/10-wrap.conf\n[Service]\nExecStart=\nExecStart=%s wrapped\n' "$TMP/greetd" > "$TMP/unit.extra"
-cat "$TMP/unit.extra" >> "$TMP/unit"
+wrap() { unit > "$TMP/unit"; printf '\n# /etc/systemd/system/greetd.service.d/60-wrap.conf\n[Service]\nExecStart=\nExecStart=%s\n' "$1" >> "$TMP/unit"; }
+wrap "$TMP/greetd wrapped"
 equal "Omarchy's own command kept" "greetd wrapped" "$(start)"
-sed -i '/10-wrap/,$d' "$TMP/unit"
+wrap "-$TMP/greetd wrapped"
+equal "a systemd prefix we cannot run as systemd would: ours" "greetd --config $out" "$(start)"
+wrap "/usr/lib/omarchy-greeter/greetd-start --again"
+equal "ourselves named again elsewhere: ours, never a loop" "greetd --config $out" "$(start)"
+wrap "$TMP/no-such-wrapper"
+equal "a command that cannot run: plain greetd" "greetd " "$(start)"
+unit > "$TMP/unit"
 
 # Anything unexpected: Omarchy's own login screen, and no copy left behind.
 echo 'login_screen=no' > "$TMP/conf"

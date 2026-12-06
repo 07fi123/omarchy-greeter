@@ -16,19 +16,21 @@
 # kept in /run/omarchy-greeter/boot-unlock-status for `omarchy-greeter status`.
 set -uo pipefail
 
-FLAG_DIR=/run/omarchy-greeter
+FLAG_DIR=${OMARCHY_GREETER_RUN:-/run/omarchy-greeter}
 STATUS=$FLAG_DIR/boot-unlock-status
+CONF=${OMARCHY_GREETER_CONF_FILE:-/etc/omarchy-greeter.conf}
+SYSTEMCTL=${OMARCHY_GREETER_SYSTEMCTL:-systemctl}
 
-install -d -m 755 -o root -g root "$FLAG_DIR"
+install -d -m 755 "$FLAG_DIR"
 status() { printf '%s\n' "$*" > "$STATUS.tmp" && chmod 644 "$STATUS.tmp" && mv -f "$STATUS.tmp" "$STATUS"; }
 off() { echo "boot-unlock: $*" >&2; status "off: $*"; exit 0; }
 
 # A soft-reboot (systemctl soft-reboot) restarts userspace without the disk
 # password, keeping the kernel and its uptime.
-soft=$(systemctl show -p SoftRebootsCount --value 2>/dev/null)
+soft=$("$SYSTEMCTL" show -p SoftRebootsCount --value 2>/dev/null)
 [[ $soft == 0 ]] || off "soft-reboot detected (${soft:-unknown}); not a fresh boot"
 
-conf_value() { sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p" /etc/omarchy-greeter.conf 2>/dev/null | tail -n1; }
+conf_value() { sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p" "$CONF" 2>/dev/null | tail -n1; }
 allowed=$(conf_value boot_unlock)
 [[ $allowed == yes ]] && off "boot_unlock=yes is from an older version; name the accounts with: omarchy-greeter boot-pass on"
 [[ -n $allowed && $allowed != no ]] || off "turned off in /etc/omarchy-greeter.conf"

@@ -3,8 +3,8 @@ SYSTEM_UNITS=(omarchy-greeter-dirs.service)
 
 # Before 2.0 (SDDM): two PAM lines in /etc/pam.d/sddm for the boot pass, and
 # units greetd made unnecessary. Taken out on upgrade and on removal.
-SDDM_PAM=/etc/pam.d/sddm
-OLD_FILES=(/var/lib/sddm/omarchy-greeter-selected /run/omarchy-greeter/boot-unlocked /run/omarchy-greeter/boot-unlock-hint /run/omarchy-greeter/boot-unlock-armed)
+SDDM_PAM=${OMARCHY_GREETER_SDDM_PAM:-/etc/pam.d/sddm}
+OLD_FILES=("${OMARCHY_GREETER_RUN:-/run/omarchy-greeter}"/{boot-unlocked,boot-unlock-hint,boot-unlock-armed} /var/lib/sddm/omarchy-greeter-selected)
 remove_sddm_leftovers() {
   if [[ -f $SDDM_PAM ]]; then sed -i '/omarchy-greeter\/boot-unlock-auth/d' "$SDDM_PAM"; fi
   systemctl disable --now omarchy-greeter-boot-unlock.service omarchy-greeter-sessions.path omarchy-greeter-sessions.service 2>/dev/null || true

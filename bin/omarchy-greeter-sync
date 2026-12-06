@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publish this user's current Omarchy look for the login screen.
 #
-# The SDDM greeter runs as the `sddm` user and cannot read anyone's home, so
+# The login screen runs as greetd's `greeter` user and cannot read anyone's home, so
 # each user copies a screen-sized still of their background, their theme
 # colors, their avatar and their display sizing into
 # /var/lib/omarchy-greeter/<user>/, a private folder they own. A root service
