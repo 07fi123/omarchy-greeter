@@ -46,7 +46,7 @@ post_upgrade() {
   for_each_account /usr/bin/omarchy-greeter hook
   if (( $(vercmp "$2" 2.0.0) < 0 )); then
     echo ">> omarchy-greeter now runs on greetd, Omarchy's login manager since 4.6: one account is signed in at a time,"
-    echo ">> and switching user on the lock screen signs you out (after your password). Log out or reboot to see it."
+    echo ">> and switching user on the lock screen signs you out (after your password). Reboot to see it (greetd keeps its old login screen until it restarts)."
   fi
   local accounts
   accounts=$(sed -nE 's/^[[:space:]]*boot_unlock[[:space:]]*=[[:space:]]*([^[:space:]#]*).*/\1/p' /etc/omarchy-greeter.conf 2>/dev/null | tail -n1)
