@@ -322,11 +322,12 @@ menu_entries() {
   local term="omarchy-launch-floating-terminal-with-presentation"
   cat <<EOF
   "setup.greeter": {"icon":"󰍂","label":"Login & Lock","title":"Login","description":"login screen lock screen users accounts admin monitor"},
+  "setup.greeter.login-screen": {"icon":"󰍂","label":"Login Screen","description":"multi-user login screen greetd","checked":"[[ \$(omarchy-greeter login-screen) == on ]]","action":"omarchy-greeter login-screen toggle"},
   "setup.greeter.monitor": {"icon":"󰍹","label":"Monitor","title":"Login Monitor"},
   "setup.greeter.monitor.focused": {"icon":"󰍹","label":"This One","description":"primary","checked":"[[ \$(omarchy-greeter monitor) == \$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name') ]]","action":"omarchy-greeter monitor focused"},
   "setup.greeter.monitor.all": {"icon":"󰍺","label":"All","checked":"[[ \$(omarchy-greeter monitor) == all ]]","action":"omarchy-greeter monitor all"},
   "setup.greeter.boot-pass": {"icon":"󰌾","label":"Boot Login","description":"disk password login","checked":"[[ \$(omarchy-greeter boot-pass) == on ]]","action":"omarchy-greeter boot-pass toggle"},
-  "setup.greeter.lock": {"icon":"󰷛","label":"User Lock","description":"switch user signed in","checked":"[[ \$(omarchy-greeter lock) == on ]]","action":"omarchy-greeter lock toggle"},
+  "setup.greeter.lock": {"icon":"󰷛","label":"User Lock","description":"multi-user lock screen switch user","checked":"[[ \$(omarchy-greeter lock) == on ]]","action":"omarchy-greeter lock toggle"},
   "setup.greeter.video": {"icon":"󰕧","label":"Video Login","description":"video backgrounds","checked":"[[ \$(omarchy-greeter video) == on ]]","action":"omarchy-greeter video toggle"},
   "setup.greeter.publish": {"icon":"󰸉","label":"My Look","description":"theme background","checked":"[[ \$(omarchy-greeter publish) == on ]]","action":"omarchy-greeter publish toggle"},
   "setup.greeter.users": {"icon":"󰀄","label":"Accounts"},

@@ -12,14 +12,16 @@
 # (greeter/, in demo mode) in a headless sway, captured with grim; the lock
 # screen is rendered off-screen from the real lock layout (lib/patch-lock.py
 # on Omarchy's lock) with stand-ins for Omarchy's style modules
-# (tests/lock_harness). Both at 1920x1080.
+# (tests/lock_harness). Both at 1920x1080. A short GIF (switching.gif) steps
+# through the accounts with the arrow keys (wtype), recorded with grim into
+# ffmpeg.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/docs/screenshots
 themes=/usr/share/omarchy/themes
 qml=/usr/lib/qt6/bin/qml
 die() { echo "screenshots: $*" >&2; exit 1; }
-for tool in magick grim sway quickshell "$qml"; do
+for tool in magick grim sway quickshell wtype ffmpeg "$qml"; do
   command -v "$tool" >/dev/null || die "needs $tool"
 done
 work=$(mktemp -d)
@@ -84,6 +86,49 @@ shoot_login() {  # shoot_login <account> <file>
 echo "Login screens (headless):"
 shoot_login alex login-alex.jpg
 shoot_login jordan login-jordan.jpg
+
+# A short clip: Down steps through the accounts, each with its own look.
+shoot_switching() {  # shoot_switching <file>
+  local qs i
+  echo "$(date +%s) alex" > "$work/looks/alex/switch-to"
+  WAYLAND_DISPLAY=wayland-1 OMARCHY_GREETER_DEMO="alex:Alex Rivera,sam:Sam Chen,jordan:Jordan Park" \
+    OMARCHY_GREETER_DEMO_HOST=omarchy OMARCHY_GREETER_VIEW="$work/looks" OMARCHY_GREETER_STATE="$work/state" \
+    OMARCHY_GREETER_CONF_FILE=/dev/null QML_XHR_ALLOW_FILE_READ=1 \
+    timeout 40 quickshell --path "$work/greeter/shell.qml" > "$work/greeter-gif.log" 2>&1 &
+  qs=$!
+  for (( i = 0; i < 80; i++ )); do grep -q "form on screen" "$work/greeter-gif.log" 2>/dev/null && break; sleep 0.1; done
+  grep -q "form on screen" "$work/greeter-gif.log" || { kill "$qs" 2>/dev/null; die "the login screen did not draw for the clip"; }
+  sleep 2.5
+  # Each wtype run is a new virtual keyboard, whose first key is lost: every
+  # press goes after a harmless Shift.
+  press() { local args=(-k Shift_L) key; for key; do args+=(-k "$key"); done; WAYLAND_DISPLAY=wayland-1 wtype "${args[@]}"; }
+  # Raw frames as fast as grim gives them, straight into ffmpeg with their
+  # wall-clock times (nothing piles up on disk), keys pressed along the way.
+  mkfifo "$work/frames.pipe"
+  ffmpeg -loglevel error -y -f image2pipe -use_wallclock_as_timestamps 1 -i "$work/frames.pipe" \
+    -c:v libx264 -crf 16 -pix_fmt yuv420p "$work/clip.mp4" &
+  local ff=$! t0 now n=0 pressed=0
+  exec 3> "$work/frames.pipe"
+  t0=$(date +%s%N)
+  while :; do
+    now=$(( ($(date +%s%N) - t0) / 1000000 ))
+    (( now > 7500 )) && break
+    if (( pressed == 0 && now > 1200 )); then press Down; pressed=1
+    elif (( pressed == 1 && now > 3200 )); then press Down; pressed=2
+    elif (( pressed == 2 && now > 5200 )); then press Up Up; pressed=3
+    fi
+    WAYLAND_DISPLAY=wayland-1 grim -t ppm - >&3 && n=$(( n + 1 ))
+  done
+  exec 3>&-
+  wait "$ff" || die "ffmpeg could not make the clip"
+  kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null || true
+  rm -f "$work/looks/alex/switch-to"
+  ffmpeg -loglevel error -y -i "$work/clip.mp4" \
+    -vf "fps=15,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+    -loop 0 "$out/$1"
+  echo "  $out/$1 ($n frames in 7.5 s)"
+}
+shoot_switching switching.gif
 
 # ---- lock screen --------------------------------------------------------------
 

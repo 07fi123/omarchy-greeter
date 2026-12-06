@@ -8,7 +8,9 @@ A multi-user login screen and lock screen for [Omarchy](https://omarchy.org). Fo
 - **Keyboard friendly.** Tab moves through the password box, the accounts and the power buttons, with a clear focus ring; Up and Down pick accounts.
 - **One monitor.** Optionally show the login and lock screens on one monitor only and keep the rest black.
 - **One password at boot (optional).** On an encrypted disk, the disk password can also sign one account straight in, so you type one password instead of two (see [security](#one-password-at-boot)).
-- **Never locks you out.** If the login screen does not come up, fails three times, or is turned off, greetd shows Omarchy's own login screen instead. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> on it does the same, once.
+- **Remembers who signed in last** and selects that account first.
+- **Never locks you out.** If the login screen does not come up, freezes, fails three times, or is turned off, greetd shows Omarchy's own login screen instead. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> on it does the same, once.
+- **Fingerprint friendly.** If signing in also takes a fingerprint, the login screen says so ("Place your finger on the fingerprint reader") instead of waiting silently.
 - **Your keyboard layouts.** With more than one console layout, a layout button next to the power buttons switches between them, as on Omarchy's own login screen.
 - **Settings in the Omarchy menu**, under **Setup > Login & Lock**, plus an `omarchy-greeter` command for the same and for managing accounts.
 
@@ -18,7 +20,9 @@ A multi-user login screen and lock screen for [Omarchy](https://omarchy.org). Fo
 |---|---|
 | ![Login screen for an account with the Tokyo Night theme](docs/screenshots/login-alex.jpg) | ![Login screen for an account with the Gruvbox theme](docs/screenshots/login-jordan.jpg) |
 
-The pictures use demo accounts and Omarchy's stock themes (`scripts/screenshots` makes them, headless, without touching the desktop).
+![Picking accounts on the login screen with the arrow keys: each account brings its own blurred background and theme colors (Tokyo Night, Catppuccin Latte, Gruvbox)](docs/screenshots/switching.gif)
+
+The pictures use demo accounts and Omarchy's stock themes (`scripts/screenshots` makes them, headless, without touching the desktop; the menu picture is taken by hand).
 
 <img src="docs/screenshots/menu.png" alt="Setup > Login & Lock in the Omarchy menu" width="276" align="right">
 
@@ -88,7 +92,7 @@ Every feature can be switched on or off. Machine-wide settings ask for an admin 
 
 | Setting | Menu (Setup > Login & Lock) | Command | Scope | Default |
 |---|---|---|---|---|
-| This login screen, or Omarchy's own | | `omarchy-greeter login-screen [on\|off]` | machine | on |
+| This login screen, or Omarchy's own | Login Screen | `omarchy-greeter login-screen [on\|off]` | machine | on (from the next reboot) |
 | Monitor for the login and lock forms | Monitor | `omarchy-greeter monitor [focused\|all\|<name>]` | machine | all monitors |
 | One password at boot, for your account | Boot Login | `omarchy-greeter boot-pass [on\|off] [account]` | machine | off |
 | Video backgrounds on the login screen | Video Login | `omarchy-greeter video [on\|off]` | machine | off |
@@ -108,7 +112,7 @@ With **My Look** off, the login screen shows the default look for your account. 
 sudo pacman -R omarchy-greeter
 ```
 
-This puts back Omarchy's login screen and, for every account, Omarchy's lock screen. It also removes the menu entries and the update hook, and deletes the published looks in `/var/lib/omarchy-greeter`. Log out and back in afterwards so a running desktop switches to Omarchy's lock. If the login screen ever misbehaves, switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in, and run `sudo omarchy-greeter login-screen off` and reboot (or remove the package).
+This puts back Omarchy's login screen (from the next reboot) and, for every account, Omarchy's lock screen (from its next login). It also removes the menu entries and the update hook, and deletes the published looks in `/var/lib/omarchy-greeter`. If the login screen ever misbehaves, switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in, and run `sudo omarchy-greeter login-screen off` and reboot (or remove the package).
 
 ## One password at boot
 
@@ -124,10 +128,11 @@ The outcome is logged with greetd's (`journalctl -u greetd`), and `omarchy-greet
 ## How it works
 
 - **The login screen** is a Quickshell screen (`greeter/`, sharing its form with the lock screen in `theme/`) that greetd runs as its `greeter` user under Hyprland (`share/greeter.lua`), as Omarchy runs its own. A drop-in for `greetd.service` starts greetd through `lib/greetd-start`, which makes a copy of Omarchy's `/etc/greetd/config.toml` in `/run` with our login screen in it; Omarchy's file is never edited, so `omarchy system login` keeps working. The greeter user cannot read home folders, so each account publishes its look (a screen-sized still of its background, theme colors, font size, monitor layout, avatar from `~/.face`) to its own private folder, `/var/lib/omarchy-greeter/<account>/`. This happens from a systemd user unit whenever the theme, background, monitors or font change, and at boot for every account (`omarchy-greeter-sync`).
-- **Omarchy's own login screen is the fallback.** `lib/greeter` runs Omarchy's login screen instead of ours when ours failed three times in two minutes, did not put its form on screen within 25 seconds, cannot keep count, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> was pressed on it (a Hyprland binding, so it works even when the screen itself is stuck); `lib/greetd-start` starts greetd exactly as Omarchy set it up when greetd restarted three times in a minute, when `login_screen=no`, or when anything about Omarchy's configuration is unexpected.
+- **Omarchy's own login screen is the fallback.** `lib/greeter` runs Omarchy's login screen instead of ours when ours failed three times in two minutes, did not put its form on screen within 25 seconds, stopped answering later (Hyprland's IPC, checked every 10 seconds; three misses in a row), cannot keep count, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> was pressed on it (a Hyprland binding, so it works even when the screen itself is stuck); `lib/greetd-start` starts greetd exactly as Omarchy set it up when greetd restarted three times in a minute, when `login_screen=no`, or when anything about Omarchy's configuration is unexpected.
 - **The login screen only reads checked copies.** The login screen receives every password, so it never opens an account's own files. A root service (`publish-view`) checks each published file (only regular files of a capped size, text matched against what is expected, display sizes parsed and rebuilt), re-encodes images as an unprivileged user, and copies the result into `/var/lib/omarchy-greeter/.view/`, readable only by the greeter group. One account cannot freeze, crash or read files through the login screen another account uses. Video backgrounds are the exception, which is why they are off by default: when allowed, a video is repackaged as an unprivileged user, but the login screen still decodes the account's video stream.
 - **The login screen's compositor** uses the same monitor modes as the last account's desktop and stays in SDR, so moving between them needs no mode change.
 - **The lock screen** is Omarchy's own lock plugin, cloned into `~/.config/omarchy/plugins/<account>.lock` and patched (`lib/patch-lock.py`): Omarchy's lock logic (password checks, fingerprint, idle blanking) stays as it is apart from a few small additions (the primary monitor, the account list, switching user, the power buttons), and the layout is ours (`lock/GreeterLockView.qml`, sharing the login screen's form in `theme/`). The clone is rebuilt from Omarchy's current lock before the desktop starts whenever Omarchy's lock or the patch changes, so Omarchy's lock fixes keep arriving. If our layout fails to load, Omarchy's own layout shows instead; if an Omarchy update ever changes the lock so much that the patch no longer fits, or the patched lock does not start, you get Omarchy's own lock and a notification. You are never left unlocked.
+- **The account selected first** is the last one to sign in, through this login screen or an automatic sign-in at boot; before anyone has, the account Omarchy's own login screen is for. `lib/greetd-start` (root) leaves hints in `/run/omarchy-greeter`, and `lib/greeter` (the greeter user) keeps the choice in its own folder, so root never writes where the login screen can.
 - **Backgrounds are blurred once**, when an account publishes a new one, not on every frame; that keeps the screens free of banding and seams.
 - **Switching user signs out.** Picking another account on the lock screen asks for the locked account's own password (Omarchy's lock PAM service, so failed tries count toward the same lockout), then signs out the way Omarchy's menu does (`omarchy-greeter-sign-out`), leaving the chosen account for the login screen to select. So nobody else at your locked screen can sign you out this way (Restart and Shut down there work without a password, as on Omarchy's own lock screen, and close your apps too).
 
