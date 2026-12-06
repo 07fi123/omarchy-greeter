@@ -119,7 +119,7 @@ verify() {
   remove_clone
   omarchy restart shell >/dev/null 2>&1 || true
   if wait_for 60 stock_answers; then
-    notify-send -u critical "Lock screen" "The multi-user lock did not load, so Omarchy's own lock screen is back. Backgrounded sessions still lock." 2>/dev/null || true
+    notify-send -u critical "Lock screen" "The multi-user lock did not load, so Omarchy's own lock screen is back." 2>/dev/null || true
   else
     logger -t omarchy-greeter "Omarchy's lock does not answer either" 2>/dev/null || true
     notify-send -u critical "Lock screen" "The lock screen is not responding. Log out and back in, then run: omarchy-greeter status" 2>/dev/null || true
@@ -195,7 +195,7 @@ trap 'rm -rf "$work"' EXIT
 cp -r /usr/share/omarchy/shell/plugins/lock/. "$work/"
 python3 -I "$PATCH" "$work" "$MARK" "${ui_dirs[@]}" ||
   give_up "the built-in lock changed and the patch no longer fits" \
-    "Omarchy's lock changed and the multi-user lock could not be applied; using the built-in lock (form on every monitor). Backgrounded sessions still lock."
+    "Omarchy's lock changed and the multi-user lock could not be applied; using the built-in lock (form on every monitor)."
 # A lock that fails to parse means no lock at all, so check before using it.
 # (qmllint exits non-zero on any warning, so read its output, not its status.)
 lint=""

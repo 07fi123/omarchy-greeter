@@ -85,6 +85,10 @@ rep("Service.qml", '''  property string pendingPassword: ""
     Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ monitor = "' + primaryOutput + '" })'])
   }
 
+  // When this lock instance started: owner() reports it, so lock-setup
+  // can tell a freshly loaded lock from the one it replaced.
+  readonly property real shellStartedAt: Date.now()
+
   // Who is signed in here, and every account the login screen offers (for
   // the account list): read when the lock comes up, then each minute.
   property var currentUserInfo: ({ name: root.userName, realName: "" })

@@ -20,5 +20,5 @@ accounts=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|
 jq -n -c --arg me "$me" --arg avatar "$avatar" --arg accounts "$accounts" '
   ($accounts | split("\n") | map(select(length > 0) | split("\t") | select(.[0] | test("^[a-z_][a-z0-9_-]{0,31}$"))
     | {name: .[0], realName: (.[1] // "")})) as $list
-  | {me: (($list | map(select(.name == $me)) | first) // {name: $me, realName: ""}) + {avatar: $avatar},
+  | {me: ((($list | map(select(.name == $me)) | first) // {name: $me, realName: ""}) + {avatar: $avatar}),
      accounts: $list}'

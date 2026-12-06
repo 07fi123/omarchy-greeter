@@ -27,10 +27,10 @@ account. This version moves to greetd, so it needs Omarchy 4.6 (for Omarchy
   password, the one account it is on for goes straight to its desktop
   (greetd's automatic sign-in), once per boot, with the same checks that the
   disk password was really typed. It now names one account.
-- Gone with SDDM: the "Signed in" marks, switching straight between running
-  sessions with its "Welcome back" fade, locking a session sent to the
-  background (the guard service), and the extra lines in SDDM's PAM file
-  (removed on upgrade). The lock patch touches Omarchy's lock in six places
+- Gone with SDDM: "Signed in" on other accounts (only one can be),
+  switching straight between running sessions with its "Welcome back" fade,
+  locking a session sent to the background (the guard service), and the
+  extra lines in SDDM's PAM file (removed on upgrade). The lock patch touches Omarchy's lock in six places
   instead of nine, so Omarchy's lock updates are less likely to need a new
   release.
 

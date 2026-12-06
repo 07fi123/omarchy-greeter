@@ -65,8 +65,16 @@ shoot_login() {  # shoot_login <account> <file>
     OMARCHY_GREETER_DEMO_HOST=omarchy OMARCHY_GREETER_VIEW="$work/looks" OMARCHY_GREETER_STATE="$work/state" \
     OMARCHY_GREETER_CONF_FILE=/dev/null QML_XHR_ALLOW_FILE_READ=1 \
     timeout 10 quickshell --path "$work/greeter/shell.qml" > "$work/greeter-$1.log" 2>&1 &
-  local qs=$!
-  sleep 6
+  local qs=$! waited
+  # Only a drawn form is captured (the login screen logs this in demo mode),
+  # never a black or half-built frame.
+  for (( waited = 0; waited < 80; waited++ )); do
+    grep -q "form on screen" "$work/greeter-$1.log" 2>/dev/null && break
+    sleep 0.1
+  done
+  grep -q "form on screen" "$work/greeter-$1.log" || { cat "$work/greeter-$1.log"; die "the login screen did not draw for $1"; }
+  # The backgrounds load asynchronously: a moment more for them.
+  sleep 2
   WAYLAND_DISPLAY=wayland-1 grim "$work/raw.png"
   kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null || true
   rm -f "$work/looks/$1/switch-to"

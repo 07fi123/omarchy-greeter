@@ -49,7 +49,8 @@ class PatchLock(unittest.TestCase):
                 service = (work / "Service.qml").read_text()
                 shim = (work / "LockView.qml").read_text()
                 self.assertIn(MARK, service)
-                for needed in ("omarchy-greeter-sign-out", "isPrimaryOutput", "accounts: root.accounts"):
+                for needed in ("omarchy-greeter-sign-out", "isPrimaryOutput", "accounts: root.accounts",
+                               "property real shellStartedAt"):
                     self.assertIn(needed, service)
                 # Gone with the second session (greetd runs one at a time).
                 for gone in ("sessionActive", "session-watch", "LockedHint", "refocus"):
