@@ -2,6 +2,11 @@
 
 What changed in each release, for the people using it. Newest first.
 
+## Unreleased
+
+- **Fixed:** `omarchy-greeter user list` and `user admin` could, rarely,
+  report an admin account as not an admin.
+
 ## 2.0.0 (2026-12-06)
 
 Omarchy 4.6 replaced SDDM with greetd and its own login screen for one
