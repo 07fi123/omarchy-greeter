@@ -24,6 +24,9 @@ check_not "and clears an earlier choice" test -e "$OMARCHY_GREETER_DATA/$me/swit
 switch '../../etc'
 check_not "a bad name is not written" test -e "$OMARCHY_GREETER_DATA/$me/switch-to"
 
+switch 'sam.rivera'
+check "a name with a dot is written" grep -qE '^[0-9]+ sam\.rivera$' "$OMARCHY_GREETER_DATA/$me/switch-to"
+
 # Without the stand-in, the shared test setup refuses (never a real logout).
 check_not "the default in tests refuses" "$REPO/bin/omarchy-greeter-sign-out" sam
 

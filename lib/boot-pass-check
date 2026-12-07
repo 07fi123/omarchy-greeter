@@ -34,7 +34,7 @@ conf_value() { sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:]#]
 allowed=$(conf_value boot_unlock)
 [[ $allowed == yes ]] && off "boot_unlock=yes is from an older version; name the accounts with: omarchy-greeter boot-pass on"
 [[ -n $allowed && $allowed != no ]] || off "turned off in /etc/omarchy-greeter.conf"
-[[ $allowed =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || off "boot_unlock names more than one account; greetd signs in only one"
+[[ $allowed =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] || off "boot_unlock names more than one account; greetd signs in only one"
 getent passwd "$allowed" >/dev/null || off "there is no account $allowed"
 
 uptime=$(cut -d. -f1 /proc/uptime)

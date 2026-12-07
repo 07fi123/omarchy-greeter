@@ -56,4 +56,11 @@ echo '../../etc' > "$fx/greeter/last-user"
 out=$("$lua" "$REPO/tests/greeter_lua_harness.lua" "$REPO" "$fx" 2>&1)
 check_not "an odd last user is ignored" grep -q '^monitor' <<<"$out"
 check_not "and no errors" grep -q 'skipped' <<<"$out"
+
+# A dot in the account name is a real account, and its view is read.
+mkdir -p "$fx/.view/sam.rivera"
+echo 'DP-3 1920x1080@60 0x0 1 0' > "$fx/.view/sam.rivera/monitors"
+echo 'sam.rivera' > "$fx/greeter/last-user"
+out=$("$lua" "$REPO/tests/greeter_lua_harness.lua" "$REPO" "$fx" 2>&1)
+check "a dotted account's monitors are read" grep -qx 'monitor DP-3 1920x1080@60 0x0 1 0' <<<"$out"
 finish

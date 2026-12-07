@@ -87,7 +87,7 @@ local function last_user()
   if not file then return nil end
   local user = file:read("*l")
   file:close()
-  if user and user:match("^[%l_][%l%d_-]*$") then return user end
+  if user and user:match("^[%l_][%l%d_.-]*$") then return user end
   return nil
 end
 

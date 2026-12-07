@@ -72,7 +72,7 @@ rm -f "$STATE/launched" "$STATE/up" "$STATE/handover"
 hinted() {  # hinted <file>: its account, if it names one
   local name
   name=$(head -n 1 "$HINTS/$1" 2>/dev/null)
-  [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && printf '%s' "$name"
+  [[ $name =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] && printf '%s' "$name"
 }
 remember() { printf '%s\n' "$1" > "$STATE/last-user.tmp" && mv -f "$STATE/last-user.tmp" "$STATE/last-user"; }
 if [[ -e $HINTS/signed-in && ( ! -e $STATE/last-user || $HINTS/signed-in -nt $STATE/last-user ) ]] && name=$(hinted signed-in); then

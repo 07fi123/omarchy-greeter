@@ -61,6 +61,7 @@ fi
 
 if [[ ! -d $DEST || ! -w $DEST ]]; then
   log "$DEST is missing or not writable; run: sudo systemctl start omarchy-greeter-dirs"
+  log "(a name containing a dot needs an omarchy-greeter that allows it)"
   exit 0
 fi
 

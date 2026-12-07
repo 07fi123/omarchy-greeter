@@ -18,8 +18,10 @@ accounts=()
 while IFS=: read -r name _ uid gid _ home shell; do
   (( uid >= uid_min && uid <= uid_max )) || continue
   [[ $shell == */nologin || $shell == */false ]] && continue
-  # Names that are also safe as folder names here (no dots, no slashes).
-  [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || continue
+  # Names that are also safe as folder names here (no slashes). A dot is
+  # fine: it is common in account names and systemd leaves it as is in a
+  # unit instance name (omarchy-greeter-view@<name>).
+  [[ $name =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] || continue
   dir="$ROOT/$name"
   # Never follow a link someone planted in place of the folder.
   [[ -L $dir ]] && rm -f "$dir"

@@ -10,7 +10,7 @@
 # this session's apps; greetd then shows the login screen.
 set -euo pipefail
 target=${1:-}
-[[ $target =~ ^[a-z_][a-z0-9_-]*$ ]] || target=""
+[[ $target =~ ^[a-z_][a-z0-9_.-]*$ ]] || target=""
 DATA=${OMARCHY_GREETER_DATA:-/var/lib/omarchy-greeter}
 LOGOUT=${OMARCHY_GREETER_LOGOUT:-omarchy-system logout}
 

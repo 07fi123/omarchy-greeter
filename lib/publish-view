@@ -39,7 +39,7 @@ import time
 ROOT = "/var/lib/omarchy-greeter"
 VIEW = os.path.join(ROOT, ".view")
 CONF = "/etc/omarchy-greeter.conf"
-NAME_RE = re.compile(r"[a-z_][a-z0-9_-]{0,31}", re.ASCII)
+NAME_RE = re.compile(r"[a-z_][a-z0-9_.-]{0,31}", re.ASCII)
 MONITOR_RE = re.compile(r"[A-Za-z0-9._-]{1,32}", re.ASCII)
 
 
@@ -344,7 +344,7 @@ def publish(name, src, view):
     # Small files first: the switch-to request matters the moment a login
     # screen opens.
     value = text(src.read("switch-to", TEXT_LIMITS["switch-to"]))
-    if matches(r"[0-9]{1,12} [a-z_][a-z0-9_-]{0,31}\n?", value):
+    if matches(r"[0-9]{1,12} [a-z_][a-z0-9_.-]{0,31}\n?", value):
         view.write("switch-to", value)
     value = text(src.read("updated", TEXT_LIMITS["updated"]))
     if matches(r"[0-9]{1,12}\n?", value):

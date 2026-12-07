@@ -59,6 +59,8 @@ printf 'login_screen=no\n' > "$conf"
 equal "login-screen reads off" "off" "$(og login-screen)"
 check_not "on refuses a deleted account" og boot-pass on no-such-account-xyz
 check_not "bad account names refused" og boot-pass on 'x;rm -rf'
+check_not "a slash in an account name refused" og boot-pass on 'sam/rivera'
+check_not "a name that is too long refused" og boot-pass on 'abcdefghijklmnopqrstuvwxyzabcdefg'
 : > "$asked"
 og video on >/dev/null
 equal "video asks once" "/usr/bin/omarchy-greeter _video yes" "$(cat "$asked")"

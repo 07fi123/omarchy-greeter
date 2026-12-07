@@ -90,7 +90,7 @@ ShellRoot {
       var uid = Number(f[2])
       if (!(uid >= min && uid <= max)) continue
       if (/(nologin|false)$/.test(f[6])) continue
-      if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(f[0])) continue
+      if (!/^[a-z_][a-z0-9_.-]{0,31}$/.test(f[0])) continue
       list.push({ name: f[0], realName: f[4].split(",")[0] })
     }
     return list

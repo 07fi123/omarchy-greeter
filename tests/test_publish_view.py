@@ -72,12 +72,12 @@ class PublishView(unittest.TestCase):
         self.write("colors.toml", 'background = "#1a1b26"\naccent = "#7aa2f7"\nnot_a_color = 3\n')
         self.write("theme.name", "Tokyo Night\n")
         self.write("updated", "1764000000\n")
-        self.write("switch-to", "1764000000 sam\n")
+        self.write("switch-to", "1764000000 sam.rivera\n")
         view = self.publish()
         self.assertEqual((view / "colors.toml").read_text(), 'background = "#1a1b26"\naccent = "#7aa2f7"\n')
         self.assertEqual((view / "theme.name").read_text(), "Tokyo Night\n")
         self.assertEqual((view / "updated").read_text(), "1764000000\n")
-        self.assertEqual((view / "switch-to").read_text(), "1764000000 sam\n")
+        self.assertEqual((view / "switch-to").read_text(), "1764000000 sam.rivera\n")
         self.assertEqual(oct((view / "theme.name").stat().st_mode & 0o777), "0o640")
 
     def test_bad_text_is_left_out(self):
