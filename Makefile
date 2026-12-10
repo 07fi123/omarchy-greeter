@@ -35,12 +35,13 @@ install:
 	install -Dm755 lib/greetd-start "$(DESTDIR)/usr/lib/omarchy-greeter/greetd-start"
 	install -Dm755 lib/greeter "$(DESTDIR)/usr/lib/omarchy-greeter/greeter"
 	install -Dm755 lib/login-session "$(DESTDIR)/usr/lib/omarchy-greeter/login-session"
+	install -Dm755 lib/text-login "$(DESTDIR)/usr/lib/omarchy-greeter/text-login"
 	install -Dm755 lib/boot-pass-check "$(DESTDIR)/usr/lib/omarchy-greeter/boot-pass-check"
 	install -Dm644 systemd/system/greetd.service.d/50-omarchy-greeter.conf "$(DESTDIR)/usr/lib/systemd/system/greetd.service.d/50-omarchy-greeter.conf"
 	install -Dm644 keys/allowed_signers "$(DESTDIR)/usr/share/omarchy-greeter/allowed_signers"
 	install -Dm644 LICENSE "$(DESTDIR)/usr/share/licenses/omarchy-greeter/LICENSE"
 
-SHELL_SCRIPTS = bin/* lib/boot-pass-check lib/prepare-dirs lib/greetd-start lib/greeter lib/login-session hooks/post-update omarchy-greeter.install scripts/release scripts/install.sh scripts/screenshots tests/run tests/refuse tests/safe-env tests/*.sh
+SHELL_SCRIPTS = bin/* lib/boot-pass-check lib/prepare-dirs lib/greetd-start lib/greeter lib/login-session lib/text-login hooks/post-update omarchy-greeter.install scripts/release scripts/install.sh scripts/screenshots tests/run tests/refuse tests/safe-env tests/*.sh
 
 # Static checks: syntax, shellcheck, QML.
 check:

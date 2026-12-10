@@ -14,7 +14,7 @@ cat > "$fake/hypr" <<S
 case \$(cat "$TMP/mode") in
   works) : > "$state/up"; : > "$state/launched" ;;
   shows-then-fails) : > "$state/up" ;;
-  never-shows) exec sleep 30 ;;
+  never-shows) exec sleep 30.0417 ;;
   # Up, then answering its IPC as \$TMP/answers says, line by line.
   stays) : > "$state/up"; echo \$\$ > "$TMP/hypr.pid"; exec sleep "\$(cat "$TMP/stay-for")" ;;
   dies) exit 1 ;;
@@ -106,14 +106,14 @@ rm -f "$state/failures"
 printf '%s\n' 1 0 0 1 0 0 1 1 1 1 1 1 1 1 1 1 > "$TMP/answers"; echo 2 > "$TMP/stay-for"
 run stays >/dev/null
 equal "two misses in a row: left alone" "1" "$(fails)"
-check_not "nothing left running" pgrep -f "^sleep 30$"
+check_not "nothing left running" pgrep -f "^sleep 30\.0417$"
 rm -f "$state/failures"
 # Hyprland ending (a session handed over) is not held up by the wait
-# between checks.
+# between checks. (Odd durations, so other programs' sleeps never count.)
 : > "$TMP/answers"; echo 1 > "$TMP/stay-for"
 start=$(date +%s)
-ALIVE_EVERY=10 run stays >/dev/null
+ALIVE_EVERY=10.0417 run stays >/dev/null
 check "an exit is followed at once, not after the check interval" test $(( $(date +%s) - start )) -lt 4
-check_not "and no nap left running" pgrep -f "^sleep 10$"
+check_not "and no nap left running" pgrep -f "^sleep 10\.0417$"
 rm -f "$state/failures"
 finish

@@ -1,0 +1,31 @@
+#!/bin/bash
+# The last-resort login screen: a text sign-in on the console (greetd's
+# agreety), which lib/greetd-start starts when neither this login screen nor
+# Omarchy's own could start (greetd restarted within a minute of falling back
+# to Omarchy's). That means the graphics
+# are not coming up at all, most often because an update changed the graphics
+# driver and the computer has not restarted since. Without this, systemd would
+# give up on greetd and leave a blank screen.
+#
+#   text-login           the sign-in (runs as the greeter user, on greetd's VT)
+#   text-login --shell   the session it starts: the account's own shell
+if [[ ${1:-} == --shell ]]; then
+  shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+  [[ -x $shell ]] || shell=/bin/bash
+  exec "$shell" -l
+fi
+
+printf '\033c'
+cat <<'EOF'
+The login screen could not start: the graphics did not come up.
+
+This usually happens after an update changed the graphics driver, until the
+computer restarts. Sign in below to get a text console, then type
+
+    reboot
+
+to restart. If that does not help, run  omarchy-greeter status  there, or
+journalctl -b -u greetd  to see what went wrong.
+
+EOF
+exec agreety --cmd "$(readlink -f "$0") --shell"

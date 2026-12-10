@@ -4,6 +4,11 @@ What changed in each release, for the people using it. Newest first.
 
 ## Unreleased
 
+- **No more blank screen when the graphics cannot start.** After an update
+  that changes the graphics driver (NVIDIA's, say), signing out before
+  restarting left the login screen and Omarchy's own unable to start, and
+  then nothing at all on screen. Now a text sign-in comes up on the console
+  instead: sign in and type `reboot`.
 - **Login Screen in the menu.** Setup > Login & Lock > Login Screen switches
   between this login screen and Omarchy's own (from the next reboot), and
   Login Screen and Video Login now say what changed in a notification.
