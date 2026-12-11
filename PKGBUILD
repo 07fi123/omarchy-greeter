@@ -9,7 +9,8 @@ url="https://github.com/BrandonDedolph/omarchy-greeter"
 arch=(any)
 license=(MIT)
 # omarchy 4.6: greetd as the display manager, its login PAM service and session
-depends=('omarchy>=4.6' hyprland greetd quickshell qt6-declarative qt6-multimedia imagemagick ffmpeg jq
+# (greetd-agreety: the text sign-in when no login screen can start)
+depends=('omarchy>=4.6' hyprland greetd greetd-agreety quickshell qt6-declarative qt6-multimedia imagemagick ffmpeg jq
          cryptsetup util-linux glib2 python gum polkit libnotify fontconfig sudo
          curl openssh libarchive pacman)
 backup=(etc/omarchy-greeter.conf)

@@ -50,10 +50,11 @@ command = "${1:-/usr/share/omarchy/default/splash/greeter $me}"
 user = "$me"
 T
 }
-# Each start is counted; most checks here are about a single start.
-start() { rm -f "$run/starts" "$run/boot-pass-tried"; again "$@"; }
+# Each start is counted; most checks here are about a single start. A stand-in
+# for agreety too (`true`), which CI does not have.
+start() { rm -f "$run/starts" "$run/boot-pass-tried" "$run/fell-back"; again "$@"; }
 again() {
-  env OMARCHY_GREETER_SYSTEMCTL="$TMP/systemctl" OMARCHY_GREETER_GREETD="$TMP/greetd" OMARCHY_GREETER_GREETD_STOCK="$TMP/config.toml" \
+  env OMARCHY_GREETER_SYSTEMCTL="$TMP/systemctl" OMARCHY_GREETER_GREETD="$TMP/greetd" OMARCHY_GREETER_AGREETY="${OMARCHY_GREETER_AGREETY:-true}" OMARCHY_GREETER_GREETD_STOCK="$TMP/config.toml" \
     OMARCHY_GREETER_RUN="$run" OMARCHY_GREETER_LIB="$lib" OMARCHY_GREETER_STATE="$TMP/state" \
     OMARCHY_GREETER_CONF_FILE="$TMP/conf" OMARCHY_GREETER_GREETD_RUNFILE="$TMP/greetd.run" \
     "$REPO/lib/greetd-start" "$@" 2>/dev/null
@@ -103,6 +104,33 @@ rm -f "$TMP/boot-user"
 rm -f "$run/starts"
 again >/dev/null; again >/dev/null; again >/dev/null
 equal "a fourth start within a minute is Omarchy's" "greetd " "$(again)"
+# Omarchy's failed too: a text sign-in, before systemd gives up on greetd.
+printf '#!/bin/bash\n' > "$lib/text-login"; chmod +x "$lib/text-login"
+equal "a fifth start within a minute is ours, with the text sign-in" "greetd --config $out" "$(again)"
+check "the text sign-in instead of any login screen" grep -qx "command = \"$lib/text-login\"" "$out"
+check "Omarchy's PAM service kept for it" grep -qx 'service = "omarchy-login"' "$out"
+check "Omarchy's VT kept for it" grep -qx 'vt = 1' "$out"
+check "the VT in text mode for it" grep -qx 'text_mode = true' "$out"
+check_not "Omarchy's text_mode = false dropped" grep -q 'text_mode = false' "$out"
+equal "and it stays while greetd keeps restarting" "greetd --config $out" "$(again)"
+equal "without agreety, Omarchy's own instead" "greetd " "$(OMARCHY_GREETER_AGREETY=no-such-agreety-xyz again)"
+rm -f "$lib/text-login"
+equal "without the text sign-in, Omarchy's own" "greetd " "$(again)"
+printf '#!/bin/bash\n' > "$lib/text-login"; chmod +x "$lib/text-login"
+equal "after a quiet minute, our login screen again" "greetd --config $out" "$(printf '%s\n' 1 2 3 4 5 > "$run/starts"; echo 5 > "$run/fell-back"; again)"
+check "Omarchy's text_mode kept for ours" grep -qx 'text_mode = false' "$out"
+check "our login screen in the copy again" grep -qx "command = \"$lib/greeter /usr/share/omarchy/default/splash/greeter $me\"" "$out"
+# Failures slow enough to spread past a minute still reach the text sign-in:
+# what counts is greetd starting again soon after Omarchy's own did.
+now=$(date +%s)
+printf '%s\n' $((now - 50)) $((now - 35)) $((now - 20)) > "$run/starts"; rm -f "$run/fell-back"
+equal "slow failures: Omarchy's own" "greetd " "$(again)"
+printf '%s\n' $((now - 35)) $((now - 20)) $((now - 5)) > "$run/starts"
+equal "slow failures: then the text sign-in" "greetd --config $out" "$(again)"
+check "slow failures: the text sign-in in the copy" grep -qx "command = \"$lib/text-login\"" "$out"
+equal "an old fallback does not count" "greetd --config $out" "$(rm -f "$run/starts"; echo $((now - 120)) > "$run/fell-back"; again)"
+check "an old fallback: our login screen" grep -qx "command = \"$lib/greeter /usr/share/omarchy/default/splash/greeter $me\"" "$out"
+rm -f "$lib/text-login" "$run/fell-back"
 equal "a start after that minute is ours again" "greetd --config $out" "$(printf '%s\n' 1 2 3 > "$run/starts"; again)"
 equal "starts in the future (clock set back) do not count" "greetd --config $out" "$(printf '%s\n' 9999999999 9999999999 9999999999 > "$run/starts"; again)"
 

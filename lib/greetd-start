@@ -26,6 +26,7 @@ STATE=${OMARCHY_GREETER_STATE:-/var/lib/omarchy-greeter/greeter}
 RUNFILE=${OMARCHY_GREETER_GREETD_RUNFILE:-/run/greetd.run}
 GREETD=${OMARCHY_GREETER_GREETD:-greetd}
 SYSTEMCTL=${OMARCHY_GREETER_SYSTEMCTL:-systemctl}
+AGREETY=${OMARCHY_GREETER_AGREETY:-agreety}
 args=("$@")
 
 # How greetd.service would start without our drop-in: the last ExecStart
@@ -97,7 +98,15 @@ install -d -m 755 "$OUT_DIR" || stock "cannot create $OUT_DIR"
 # Three starts within a minute mean ours is not working, whatever the reason
 # (greetd refusing our copy, the login screen dying before it can count):
 # Omarchy's own, until a minute has passed.
+# Signing out never restarts greetd, so a start within a minute of falling back
+# to Omarchy's own means that failed too: the graphics themselves are not
+# coming up (a graphics driver updated but not yet loaded, until a restart,
+# say). Then a text sign-in on the console (lib/text-login), which needs no
+# graphics, before systemd would give up and leave no login screen at all.
+# (The fallback's time, not a count: failures slow enough to spread over more
+# than a minute would otherwise switch between the two login screens forever.)
 STARTS=$OUT_DIR/starts
+FELL_BACK=$OUT_DIR/fell-back
 now=$(date +%s)
 recent=0
 if [[ -r $STARTS ]]; then
@@ -107,7 +116,16 @@ if [[ -r $STARTS ]]; then
   done < "$STARTS"
 fi
 { [[ -r $STARTS ]] && tail -n 5 "$STARTS"; echo "$now"; } > "$STARTS.tmp" 2>/dev/null && mv -f "$STARTS.tmp" "$STARTS"
-(( recent >= 3 )) && stock "greetd started $recent times in the last minute"
+fell_back=$(cat "$FELL_BACK" 2>/dev/null)
+login_command="$LIB/greeter $stock_command" text=0
+if [[ $fell_back =~ ^[0-9]+$ ]] && (( now - fell_back >= 0 && now - fell_back < 60 )) &&
+  [[ -x $LIB/text-login ]] && command -v "$AGREETY" >/dev/null; then
+  echo "greetd-start: Omarchy's login screen did not start either; a text sign-in on the console" >&2
+  login_command=$LIB/text-login text=1
+elif (( recent >= 3 )); then
+  echo "$now" > "$FELL_BACK" 2>/dev/null
+  stock "greetd started $recent times in the last minute"
+fi
 install -d -m 700 -o "$greeter_user" -g "$greeter_user" "$STATE" || stock "cannot create $STATE"
 
 # Hints for which account the login screen selects first, in this root-owned
@@ -151,10 +169,16 @@ fi
 {
   echo "# Made by omarchy-greeter (lib/greetd-start) from $STOCK at greetd's start;"
   echo "# change that file (omarchy system login) or /etc/omarchy-greeter.conf instead."
-  awk -v cmd="$LIB/greeter $stock_command" '
+  # The text sign-in needs the VT in text mode: Omarchy's text_mode = false
+  # leaves it in graphics mode after a login screen that crashed, and nothing
+  # textual would show.
+  awk -v cmd="$login_command" -v text="$text" '
     /^[[:space:]]*\[/ { s = $0; gsub(/[][[:space:]]/, "", s) }
     s == "default_session" && /^[[:space:]]*command[[:space:]]*=/ { print "command = \"" cmd "\""; next }
-    { print }' "$STOCK"
+    text && s == "terminal" && /^[[:space:]]*text_mode[[:space:]]*=/ { next }
+    { print }
+    text && s == "terminal" && /^[[:space:]]*\[/ { print "text_mode = true"; terminal = 1 }
+    END { if (text && !terminal) print "\n[terminal]\ntext_mode = true" }' "$STOCK"
   if [[ -n $boot_user ]]; then
     echo
     echo "[initial_session]"
