@@ -26,10 +26,9 @@
 
 set -euo pipefail
 
-# The username goes in the clone's id, which is also its folder name. A dot
-# in the username would look like the dot that separates the username from
-# "lock", so it becomes an underscore (the username is only a label here).
-ID="$(printf '%s' "${USER:-$(id -un)}" | tr . _).lock"
+# The id `omarchy plugin clone` gives the clone (and its folder): the username
+# as it is, dots and all (sam.rivera.lock), which Omarchy's plugin ids allow.
+ID="${USER:-$(id -un)}.lock"
 DIR="$HOME/.config/omarchy/plugins/$ID"
 MARK="omarchy-greeter:primary-lock"
 OPTOUT="$HOME/.config/omarchy-greeter/no-primary-lock"

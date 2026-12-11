@@ -5,17 +5,16 @@ source "$(dirname "$0")/lib.sh"
 stock=/usr/share/omarchy/shell/plugins/lock
 [[ -f $stock/Service.qml ]] || { echo "  skipped: no Omarchy lock plugin at $stock"; finish; exit; }
 home=$TMP/home fake=$TMP/bin me=tester
-# A dot in the username must not be read as the dot before "lock".
+# A username with a dot: Omarchy names the clone after it as it is.
 dotme=a.b
-dotid=$(printf '%s' "$dotme" | tr . _)
 mkdir -p "$home/.config/omarchy" "$fake"
 notes=$TMP/notifications
 cat > "$fake/omarchy" <<SH
 #!/bin/bash
 # omarchy plugin clone omarchy.lock -> ~/.config/omarchy/plugins/<user>.lock
-# The id is the username with dots turned into underscores, as
-# omarchy-greeter-lock-setup computes it. \$USER is what the test sets.
-id=\$(printf '%s' "\${USER:-\$(id -un)}" | tr . _)
+# The id as omarchy-plugin-clone makes it: "\${USER}.lock", the username
+# as it is (dots too). \$USER is what the test sets.
+id=\${USER:-\$(id -un)}
 if [[ \$1 == plugin && \$2 == clone ]]; then mkdir -p "\$HOME/.config/omarchy/plugins/\$id.lock" && cp -R $stock/. "\$HOME/.config/omarchy/plugins/\$id.lock/"; fi
 if [[ \$1 == plugin && \$2 == remove ]]; then rm -rf "\$HOME/.config/omarchy/plugins/\$id.lock"; fi
 exit 0
@@ -90,11 +89,11 @@ check_not "clone removed" test -d "$clone"
 equal "shell.json cleaned" '{"plugins":["omarchy.clock"],"disabledPlugins":[],"cloneSourceRestores":[]}' "$(jq -c . "$home/.config/omarchy/shell.json")"
 equal "shell.json mode kept" "644" "$(stat -c %a "$home/.config/omarchy/shell.json")"
 
-# A username with a dot: the clone id keeps one dot, the one before "lock".
+# A username with a dot: the clone Omarchy made is the one patched.
 dotsetup() { env HOME="$home" USER=$dotme PATH="$fake:$PATH" OMARCHY_GREETER_LOCK_UI="$REPO/lock:$REPO/theme" OMARCHY_GREETER_PATCH="$REPO/lib/patch-lock.py" "$REPO/bin/omarchy-greeter-lock-setup" "$@"; }
 check "dotted username sets up" dotsetup --ensure
-check "dotted username: one dot in the id" test -d "$home/.config/omarchy/plugins/$dotid.lock"
-check_not "dotted username: not two dots" test -d "$home/.config/omarchy/plugins/$dotme.lock"
+check "dotted username: Omarchy's clone is patched" grep -q "omarchy-greeter:primary-lock" "$home/.config/omarchy/plugins/$dotme.lock/Service.qml"
+check_not "dotted username: no other folder made" test -d "$home/.config/omarchy/plugins/a_b.lock"
 
 # Someone else's folder by that name is left alone.
 mkdir -p "$clone" && echo "mine" > "$clone/Service.qml"

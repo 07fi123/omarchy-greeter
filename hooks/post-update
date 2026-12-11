@@ -10,8 +10,6 @@ fi
 
 # 2. Omarchy's own lock screen may have changed in this update: rebuild the
 #    multi-user lock from it, if this account uses it.
-# Same id as omarchy-greeter-lock-setup: a dot in the username is an
-# underscore, so it is not taken for the dot before "lock".
-if [[ -d $HOME/.config/omarchy/plugins/$(printf '%s' "${USER:-$(id -un)}" | tr . _).lock ]]; then
+if [[ -d $HOME/.config/omarchy/plugins/${USER:-$(id -un)}.lock ]]; then
   omarchy-greeter-lock-setup --if-changed || true
 fi
